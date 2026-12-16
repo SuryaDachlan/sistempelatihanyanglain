@@ -1,58 +1,140 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+﻿# SIMPEL API (Backend)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Backend Laravel untuk **SIMPEL** yang difokuskan sebagai **API/JSON** untuk 2 frontend terpisah:
 
-## About Laravel
+- `frontends/internal` (manajemen internal, role-based)
+- `frontends/public` (portal publik)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Web route Laravel bawaan masih tersedia (untuk kompatibilitas/internal), tetapi integrasi frontend baru menggunakan `/api/v1/*`.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Stack
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP 8.5+ / Laravel 12
+- MySQL (utama), SQLite (default test)
+- Token auth API custom (Bearer token, tabel `personal_access_tokens`)
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Setup cepat
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+php artisan db:seed
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Jalankan via Herd/Laragon (project ini memakai Herd): `http://sistempelatihanyanglain.test`
 
-## Contributing
+## Konfigurasi API penting (`.env`)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- `API_TOKEN_TTL_DAYS=7` masa berlaku token Bearer API
+- `CORS_ALLOWED_ORIGINS=...` daftar origin frontend (comma-separated)
 
-## Code of Conduct
+## Auth API (Bearer)
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+- Login internal/publik: `POST /api/v1/auth/login`
+- Register publik (role Peserta): `POST /api/v1/public/auth/register`
+- Profil token aktif: `GET /api/v1/auth/me` (juga tersedia di prefix public)
+- Logout/revoke token aktif: `POST /api/v1/auth/logout`
 
-## Security Vulnerabilities
+Header:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```http
+Authorization: Bearer <token>
+Accept: application/json
+```
 
-## License
+## Mode penugasan (internal API)
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Mode penugasan aktif (PJ/TIM/Ketua Kejuruan) dikirim per-request:
+
+```http
+X-Active-Assignment: <assignment_id>
+```
+
+Endpoint bantuan:
+
+- `GET /api/v1/internal/mode` (mode aktif + assignment tersedia)
+- `POST /api/v1/internal/mode/active` body `{ "assignment_id": number }`
+- `POST /api/v1/internal/mode/normal`
+- `GET /api/v1/internal/abilities?pelatihan_id=...`
+
+## Endpoint utama
+
+### Public (`/api/v1/public`)
+- `GET /summary`
+- `GET /kejuruans`
+- `GET /skknis`, `GET /skknis/{id}`
+- `GET /instrukturs`
+- `GET /pelatihans`, `GET /pelatihans/{id}`
+- `GET /pendaftaran/status?email=&nik=`
+- `GET /sertifikat/verify/{nomor}`
+- Auth: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`
+- Peserta login: `POST /pendaftaran`, `GET /pendaftaran/mine`
+
+### Internal (`/api/v1/internal`, butuh Bearer token)
+- Dashboard/master: `/dashboard`, `/users*`, `/kejuruans*`, `/skknis*`, `/units*`
+- Pelatihan: `/pelatihans*` (detail/workspace/siswa/kurikulum/jadwal/bahan/penilaian-kuk/status/assign)
+- Operasional: `/pendaftaran*`, `/pelatihans/{id}/presensi`, `/pelatihans/{id}/sertifikat`, `/sertifikat/{id}/revoke`
+- Audit/monitoring: `/penugasan`, `/audit-logs`
+
+## Proteksi & aturan akses
+
+- Token API wajib untuk endpoint protected (`api.auth`).
+- Internal API memakai validasi mode aktif (`X-Active-Assignment`) + guard read-only.
+- Endpoint mutasi internal diproteksi `api.ability:*` yang memetakan ke `config/access.php` + `App\Support\AccessResolver` (konsisten dengan Gate web).
+- Rate limit diterapkan pada login/register dan endpoint API (throttle).
+
+## Envelope respons API
+
+Semua respons `/api/v1/*` memakai satu envelope ringan: `success`, `message`, dan `data` (bila ada). Key lama yang sudah dipakai frontend (misalnya `token`, `user`, `assignments`, `required_ability`) tetap dikirimkan agar tidak merusak integrasi yang ada.
+
+Contoh sukses:
+
+```json
+{
+  "success": true,
+  "message": "Login berhasil.",
+  "token": "...",
+  "token_type": "Bearer",
+  "expires_at": "...",
+  "user": {},
+  "assignments": []
+}
+```
+
+Contoh gagal:
+
+```json
+{
+  "success": false,
+  "message": "Akses ditolak. Anda tidak memiliki izin untuk aksi ini.",
+  "required_ability": "manage-users"
+}
+```
+
+## Format error API (ringkas)
+
+- `401` unauthenticated/token invalid/expired
+- `403` akses ditolak / mode penugasan tidak valid
+- `404` data/route tidak ditemukan
+- `422` validasi gagal (`message`, `errors`)
+- `429` terlalu banyak request
+
+## Testing
+
+```bash
+php artisan test --compact
+```
+
+Untuk parity MySQL seperti environment utama:
+
+```bash
+# PowerShell
+$env:DB_CONNECTION='mysql'; $env:DB_HOST='127.0.0.1'; $env:DB_PORT='3306'; $env:DB_DATABASE='sistempelatihanyanglain_test'; $env:DB_USERNAME='root'; $env:DB_PASSWORD=''; php artisan test --compact
+```
+
+## Catatan
+
+- Frontend internal/public adalah project terpisah di folder `frontends/` dan memakai `VITE_API_BASE`.
+- DB dump SIMPEL disalin ke DB lokal project (`sistempelatihanyanglain_simpel`) saat setup migrasi.

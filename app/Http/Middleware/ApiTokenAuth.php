@@ -16,7 +16,7 @@ class ApiTokenAuth
         $token = $request->bearerToken();
 
         if (! $token) {
-            return response()->json(['message' => 'Unauthenticated. Token diperlukan.'], 401);
+            return response()->json(['success' => false, 'message' => 'Unauthenticated. Token diperlukan.'], 401);
         }
 
         $hashed = hash('sha256', $token);
@@ -27,17 +27,18 @@ class ApiTokenAuth
             ->first();
 
         if (! $record) {
-            return response()->json(['message' => 'Token tidak valid atau sudah dicabut.'], 401);
+            return response()->json(['success' => false, 'message' => 'Token tidak valid atau sudah dicabut.'], 401);
         }
 
         if ($record->expires_at && now()->greaterThan($record->expires_at)) {
-            return response()->json(['message' => 'Token sudah kedaluwarsa.'], 401);
+            DB::table('personal_access_tokens')->where('id', $record->id)->delete();
+            return response()->json(['success' => false, 'message' => 'Token sudah kedaluwarsa. Silakan login ulang.'], 401);
         }
 
         $user = User::query()->find($record->tokenable_id);
 
         if (! $user || ! $user->status_aktif) {
-            return response()->json(['message' => 'Akun tidak ditemukan atau tidak aktif.'], 401);
+            return response()->json(['success' => false, 'message' => 'Akun tidak ditemukan atau tidak aktif.'], 401);
         }
 
         DB::table('personal_access_tokens')

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\V1\Concerns\ApiResponds;
 use App\Models\Pendaftaran;
 use App\Models\Presensi;
 use App\Models\Sertifikat;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 class PendaftaranPresensiSertifikatController extends Controller
 {
+    use ApiResponds;
     // ==================== PENDAFTARAN ====================
 
     public function publicStorePendaftaran(Request $request): JsonResponse
@@ -59,7 +61,7 @@ class PendaftaranPresensiSertifikatController extends Controller
             'status' => 'menunggu',
         ]);
 
-        return response()->json([
+        return $this->api([
             'message' => 'Pendaftaran kejuruan berhasil dikirim dan menunggu verifikasi.',
             'data' => $item,
         ], 201);
@@ -75,7 +77,7 @@ class PendaftaranPresensiSertifikatController extends Controller
             ->orderByDesc('pd.id')
             ->get();
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function indexPendaftaran(Request $request): JsonResponse
@@ -90,7 +92,7 @@ class PendaftaranPresensiSertifikatController extends Controller
             $query->where('pd.status', $status);
         }
 
-        return response()->json(['data' => $query->get()]);
+        return $this->api(['data' => $query->get()]);
     }
 
     public function updatePendaftaranStatus(Request $request, int $id): JsonResponse
@@ -102,7 +104,7 @@ class PendaftaranPresensiSertifikatController extends Controller
 
         $pendaftaran = Pendaftaran::query()->find($id);
         if (! $pendaftaran) {
-            return response()->json(['message' => 'Data pendaftaran tidak ditemukan.'], 404);
+            return $this->api(['message' => 'Data pendaftaran tidak ditemukan.'], 404);
         }
 
         $pendaftaran->status = $validated['status'];
@@ -131,7 +133,7 @@ class PendaftaranPresensiSertifikatController extends Controller
             }
         }
 
-        return response()->json([
+        return $this->api([
             'message' => 'Status pendaftaran diperbarui.',
             'data' => $pendaftaran,
         ]);
@@ -160,7 +162,7 @@ class PendaftaranPresensiSertifikatController extends Controller
             $query->where('pr.id_jadwal', $jadwalId);
         }
 
-        return response()->json(['data' => $query->get()]);
+        return $this->api(['data' => $query->get()]);
     }
 
     public function storePresensi(Request $request, int $pelatihanId): JsonResponse
@@ -185,7 +187,7 @@ class PendaftaranPresensiSertifikatController extends Controller
             ]
         );
 
-        return response()->json([
+        return $this->api([
             'message' => 'Presensi berhasil dicatat.',
             'data' => $record,
         ], 201);
@@ -202,7 +204,7 @@ class PendaftaranPresensiSertifikatController extends Controller
             ->orderByDesc('sr.id')
             ->get();
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function storeSertifikat(Request $request, int $pelatihanId): JsonResponse
@@ -218,7 +220,7 @@ class PendaftaranPresensiSertifikatController extends Controller
             ->first();
 
         if ($existing) {
-            return response()->json([
+            return $this->api([
                 'message' => 'Sertifikat siswa ini sudah diterbitkan.',
                 'data' => $existing,
             ], 200);
@@ -239,7 +241,7 @@ class PendaftaranPresensiSertifikatController extends Controller
             'status' => 'terbit',
         ]);
 
-        return response()->json([
+        return $this->api([
             'message' => 'Sertifikat berhasil diterbitkan.',
             'data' => $sertifikat,
         ], 201);
@@ -249,13 +251,13 @@ class PendaftaranPresensiSertifikatController extends Controller
     {
         $sertifikat = Sertifikat::query()->find($id);
         if (! $sertifikat) {
-            return response()->json(['message' => 'Sertifikat tidak ditemukan.'], 404);
+            return $this->api(['message' => 'Sertifikat tidak ditemukan.'], 404);
         }
 
         $sertifikat->status = 'dicabut';
         $sertifikat->save();
 
-        return response()->json([
+        return $this->api([
             'message' => 'Sertifikat dicabut.',
             'data' => $sertifikat,
         ]);
@@ -281,9 +283,9 @@ class PendaftaranPresensiSertifikatController extends Controller
             ->first();
 
         if (! $item) {
-            return response()->json(['message' => 'Nomor sertifikat tidak ditemukan.'], 404);
+            return $this->api(['message' => 'Nomor sertifikat tidak ditemukan.'], 404);
         }
 
-        return response()->json(['data' => $item]);
+        return $this->api(['data' => $item]);
     }
 }

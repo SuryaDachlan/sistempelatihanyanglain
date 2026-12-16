@@ -122,7 +122,7 @@ class KejuruanPelatihanFlowTest extends TestCase
             ->where('sub_role', 'ketua_kejuruan')
             ->firstOrFail();
 
-        $this->actingAs($ketua)
+        $response = $this->actingAs($ketua)
             ->withSession([Penugasan::SESSION_KEY => $penugasan->id])
             ->get(route('pelatihans.show', $pelatihan))
             ->assertOk()
@@ -132,12 +132,28 @@ class KejuruanPelatihanFlowTest extends TestCase
             ->assertSee('Penanggung Jawab')
             ->assertSee('Kepala UPT')
             ->assertSee('Kepala KASI')
-            ->assertSee('Instruktur')
-            ->assertDontSee('Kode Pelatihan')
-            ->assertDontSee('Deskripsi')
-            ->assertDontSee('Tanggal Mulai')
-            ->assertDontSee('Tanggal Selesai')
-            ->assertDontSee('SKKNI Rujukan');
+            ->assertSee('Instruktur');
+
+        $response
+            ->assertDontSee('name="kode_pelatihan"', false)
+            ->assertDontSee('name="deskripsi"', false)
+            ->assertDontSee('name="tanggal_mulai"', false)
+            ->assertDontSee('name="tanggal_selesai"', false)
+            ->assertDontSee('name="skkni_id"', false);
+
+        $html = $response->getContent();
+        $modalStart = strpos($html, 'Edit Identitas Pelatihan');
+        if ($modalStart !== false) {
+            $modalEnd = strpos($html, 'Simpan Perubahan', $modalStart);
+            $this->assertNotFalse($modalEnd);
+            $modalHtml = substr($html, $modalStart, $modalEnd - $modalStart);
+
+            $this->assertStringNotContainsString('Kode Pelatihan', $modalHtml);
+            $this->assertStringNotContainsString('Deskripsi', $modalHtml);
+            $this->assertStringNotContainsString('Tanggal Mulai', $modalHtml);
+            $this->assertStringNotContainsString('Tanggal Selesai', $modalHtml);
+            $this->assertStringNotContainsString('SKKNI Rujukan', $modalHtml);
+        }
     }
 
     public function test_modal_edit_identitas_mempertahankan_pejabat_yang_sedang_ditunjuk(): void

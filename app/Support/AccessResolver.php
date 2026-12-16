@@ -55,6 +55,11 @@ class AccessResolver
 
         $assignmentId = session(Penugasan::SESSION_KEY);
 
+        if (($assignmentId === null || $assignmentId === '') && app()->bound('request')) {
+            $request = request();
+            $assignmentId = $request->header('X-Active-Assignment', $request->attributes->get('active_assignment_id'));
+        }
+
         if ($this->activeAssignmentLoaded
             && $this->cachedUserId === $user->id_user
             && $this->cachedAssignmentId === $assignmentId) {
@@ -95,7 +100,13 @@ class AccessResolver
 
     public function clearActiveAssignment(): void
     {
-        session()->forget(Penugasan::SESSION_KEY);
+        if (app()->bound('session')) {
+            session()->forget(Penugasan::SESSION_KEY);
+        }
+
+        if (app()->bound('request')) {
+            request()->attributes->remove('active_assignment_id');
+        }
 
         $this->activeAssignment = null;
         $this->activeAssignmentLoaded = false;

@@ -181,7 +181,7 @@ class FaseDuaJadwalDanLaporanTest extends TestCase
             ->assertSee('10 / 10 JP')
             ->assertSee('450 / 450 menit')
             ->assertSee('Praktikum Utama Hard Skill')
-            ->assertSee('Etika Profesi & Kerja Tim', false)
+            ->assertSee('Etika Profesi & Kerja Tim')
             ->assertDontSee('Status Komposisi');
     }
 

@@ -168,6 +168,10 @@ class SwitchModeTest extends TestCase
         $ketua = $this->userByUsername('Dewi');
         $instruktur = $this->userByUsername('Ongki');
         $pelatihan = Pelatihan::firstOrFail();
+        Penugasan::where('user_id', $ketua->id_user)
+            ->where('sub_role', 'tim')
+            ->where('pelatihan_id', $pelatihan->id_pelatihan)
+            ->delete();
         $pjPenugasan = $this->penugasan($instruktur, 'pj', $pelatihan, null);
         $payload = [
             'user_id' => $ketua->id_user,
@@ -313,6 +317,9 @@ class SwitchModeTest extends TestCase
                 ->assertRedirect();
             $this->assertSame($assignment->id, session(Penugasan::SESSION_KEY));
         }
+
+        User::whereIn('username', ['Dewi', 'Ongki', 'Aryo', 'Satya', 'Surya'])
+            ->update(['password' => bcrypt('password')]);
 
         foreach (['Dewi', 'Ongki', 'Aryo', 'Satya', 'Surya'] as $shortUsername) {
             auth()->logout();

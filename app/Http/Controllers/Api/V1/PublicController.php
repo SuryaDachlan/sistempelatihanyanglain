@@ -3,15 +3,17 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\V1\Concerns\ApiResponds;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PublicController extends Controller
 {
+    use ApiResponds;
     public function summary(): JsonResponse
     {
-        return response()->json([
+        return $this->api([
             'total_kejuruan' => DB::table('kejuruan')->count(),
             'total_skkni' => DB::table('skkni')->count(),
             'total_pelatihan' => DB::table('pelatihan')->count(),
@@ -33,14 +35,14 @@ class PublicController extends Controller
             ->orderBy('u.nama_lengkap')
             ->get();
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function pendaftaranStatus(Request $request): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
         if ($q === '') {
-            return response()->json(['data' => []]);
+            return $this->api(['data' => []]);
         }
 
         $items = DB::table('pendaftaran as pd')
@@ -54,7 +56,7 @@ class PublicController extends Controller
             ->limit(20)
             ->get();
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function kejuruans(): JsonResponse
@@ -77,7 +79,7 @@ class PublicController extends Controller
                 return $row;
             });
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function skknis(Request $request): JsonResponse
@@ -120,7 +122,7 @@ class PublicController extends Controller
             return $row;
         });
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function skkniDetail(int $id): JsonResponse
@@ -142,7 +144,7 @@ class PublicController extends Controller
             ->first();
 
         if (! $skkni) {
-            return response()->json(['message' => 'SKKNI tidak ditemukan.'], 404);
+            return $this->api(['message' => 'SKKNI tidak ditemukan.'], 404);
         }
 
         $units = DB::table('unit_kompetensi')
@@ -181,7 +183,7 @@ class PublicController extends Controller
         $skkni->units = $units;
         $skkni->pelatihans = $pelatihans;
 
-        return response()->json(['data' => $skkni]);
+        return $this->api(['data' => $skkni]);
     }
 
     public function pelatihans(Request $request): JsonResponse
@@ -234,7 +236,7 @@ class PublicController extends Controller
             return $row;
         });
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function pelatihanDetail(int $id): JsonResponse
@@ -255,7 +257,7 @@ class PublicController extends Controller
             ->first();
 
         if (! $pelatihan) {
-            return response()->json(['message' => 'Pelatihan tidak ditemukan.'], 404);
+            return $this->api(['message' => 'Pelatihan tidak ditemukan.'], 404);
         }
 
         $kurikulum = DB::table('kurikulum as kur')
@@ -299,7 +301,7 @@ class PublicController extends Controller
 
         $jumlahSiswa = DB::table('siswa')->where('id_pelatihan', $id)->count();
 
-        return response()->json([
+        return $this->api([
             'data' => [
                 'pelatihan' => $pelatihan,
                 'kurikulum' => $kurikulum,

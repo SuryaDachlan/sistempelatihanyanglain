@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\V1\Concerns\ApiResponds;
 use App\Models\Skkni;
 use App\Models\UnitKompetensi;
 use App\Models\User;
@@ -21,6 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InternalController extends Controller
 {
+    use ApiResponds;
     private function resolveMode(Request $request): array
     {
         $user = $request->user();
@@ -105,7 +107,7 @@ class InternalController extends Controller
             ->limit(6)
             ->get();
 
-        return response()->json([
+        return $this->api([
             'user' => $request->user(),
             'mode' => $mode,
             'stats' => [
@@ -154,14 +156,14 @@ class InternalController extends Controller
             });
         }
 
-        return response()->json(['data' => $query->get()]);
+        return $this->api(['data' => $query->get()]);
     }
 
     public function storeUser(Request $request): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-users')) {
-            return response()->json(['message' => 'Hanya Super Admin yang dapat menambah user.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang dapat menambah user.'], 403);
         }
 
         $validated = $request->validate([
@@ -178,7 +180,7 @@ class InternalController extends Controller
 
         $username = $validated['username'] ?: $validated['nama_lengkap'];
         if (User::query()->where('username', $username)->exists()) {
-            return response()->json(['message' => 'Username (Nama Lengkap) sudah digunakan.'], 422);
+            return $this->api(['message' => 'Username (Nama Lengkap) sudah digunakan.'], 422);
         }
 
         $created = User::query()->create([
@@ -193,19 +195,19 @@ class InternalController extends Controller
             'status_aktif' => $validated['status_aktif'] ?? true,
         ]);
 
-        return response()->json(['data' => $created, 'message' => 'User berhasil ditambahkan.'], 201);
+        return $this->api(['data' => $created, 'message' => 'User berhasil ditambahkan.'], 201);
     }
 
     public function updateUser(Request $request, int $id): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-users')) {
-            return response()->json(['message' => 'Hanya Super Admin yang dapat mengedit user.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang dapat mengedit user.'], 403);
         }
 
         $target = User::query()->find($id);
         if (! $target) {
-            return response()->json(['message' => 'User tidak ditemukan.'], 404);
+            return $this->api(['message' => 'User tidak ditemukan.'], 404);
         }
 
         $validated = $request->validate([
@@ -231,23 +233,23 @@ class InternalController extends Controller
         }
         $target->save();
 
-        return response()->json(['data' => $target, 'message' => 'Data user berhasil diperbarui.']);
+        return $this->api(['data' => $target, 'message' => 'Data user berhasil diperbarui.']);
     }
 
     public function deactivateUser(Request $request, int $id): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-users')) {
-            return response()->json(['message' => 'Hanya Super Admin yang dapat menonaktifkan user.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang dapat menonaktifkan user.'], 403);
         }
 
         $target = User::query()->find($id);
         if (! $target) {
-            return response()->json(['message' => 'User tidak ditemukan.'], 404);
+            return $this->api(['message' => 'User tidak ditemukan.'], 404);
         }
 
         if ($target->role === 'Super Admin') {
-            return response()->json(['message' => 'Akun Super Admin tidak boleh dinonaktifkan.'], 422);
+            return $this->api(['message' => 'Akun Super Admin tidak boleh dinonaktifkan.'], 422);
         }
 
         $target->status_aktif = false;
@@ -257,25 +259,25 @@ class InternalController extends Controller
         DB::table('penugasan')->where('user_id', $id)->update(['status' => 'nonaktif', 'updated_at' => now()]);
         DB::table('personal_access_tokens')->where('tokenable_id', $id)->delete();
 
-        return response()->json(['message' => 'User dinonaktifkan permanen dan dikeluarkan dari daftar aktif.']);
+        return $this->api(['message' => 'User dinonaktifkan permanen dan dikeluarkan dari daftar aktif.']);
     }
 
     public function activateUser(Request $request, int $id): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-users')) {
-            return response()->json(['message' => 'Hanya Super Admin yang dapat mengaktifkan user.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang dapat mengaktifkan user.'], 403);
         }
 
         $target = User::query()->find($id);
         if (! $target) {
-            return response()->json(['message' => 'User tidak ditemukan.'], 404);
+            return $this->api(['message' => 'User tidak ditemukan.'], 404);
         }
 
         $target->status_aktif = true;
         $target->save();
 
-        return response()->json(['data' => $target, 'message' => 'User berhasil diaktifkan kembali.']);
+        return $this->api(['data' => $target, 'message' => 'User berhasil diaktifkan kembali.']);
     }
 
     public function kejuruans(): JsonResponse
@@ -292,14 +294,14 @@ class InternalController extends Controller
                 return $row;
             });
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function storeKejuruan(Request $request): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-kejuruan')) {
-            return response()->json(['message' => 'Hanya Super Admin yang dapat menambah kejuruan & Kajur.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang dapat menambah kejuruan & Kajur.'], 403);
         }
 
         $validated = $request->validate([
@@ -330,7 +332,7 @@ class InternalController extends Controller
             ]);
         }
 
-        return response()->json(['id' => $id, 'message' => 'Kejuruan & Kajur berhasil ditambahkan.'], 201);
+        return $this->api(['id' => $id, 'message' => 'Kejuruan & Kajur berhasil ditambahkan.'], 201);
     }
 
     public function skknis(): JsonResponse
@@ -350,14 +352,14 @@ class InternalController extends Controller
                 return $row;
             });
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function storeSkkni(Request $request): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-skkni')) {
-            return response()->json(['message' => 'Hanya Super Admin yang dapat mendaftarkan SKKNI.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang dapat mendaftarkan SKKNI.'], 403);
         }
 
         $validated = $request->validate([
@@ -381,14 +383,14 @@ class InternalController extends Controller
             'updated_at' => now(),
         ]);
 
-        return response()->json(['id' => $id, 'message' => 'SKKNI berhasil didaftarkan.'], 201);
+        return $this->api(['id' => $id, 'message' => 'SKKNI berhasil didaftarkan.'], 201);
     }
 
     public function updateSkkni(Request $request, int $id): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-skkni')) {
-            return response()->json(['message' => 'Hanya Super Admin yang dapat mengedit SKKNI.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang dapat mengedit SKKNI.'], 403);
         }
 
         $validated = $request->validate([
@@ -401,7 +403,7 @@ class InternalController extends Controller
 
         DB::table('skkni')->where('id_skkni', $id)->update(array_merge($validated, ['updated_at' => now()]));
 
-        return response()->json(['message' => 'SKKNI berhasil diperbarui.']);
+        return $this->api(['message' => 'SKKNI berhasil diperbarui.']);
     }
 
     public function showSkkni(int $id): JsonResponse
@@ -413,7 +415,7 @@ class InternalController extends Controller
             ->first();
 
         if (! $skkni) {
-            return response()->json(['message' => 'SKKNI tidak ditemukan.'], 404);
+            return $this->api(['message' => 'SKKNI tidak ditemukan.'], 404);
         }
 
         $skkni->units = DB::table('unit_kompetensi as u')
@@ -432,7 +434,7 @@ class InternalController extends Controller
 
         $skkni->unit_count = $skkni->units->count();
 
-        return response()->json(['data' => $skkni]);
+        return $this->api(['data' => $skkni]);
     }
 
     public function downloadUnitTemplate(): StreamedResponse
@@ -490,12 +492,12 @@ class InternalController extends Controller
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-skkni')) {
-            return response()->json(['message' => 'Hanya Super Admin yang berhak menambahkan Unit Kompetensi.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang berhak menambahkan Unit Kompetensi.'], 403);
         }
 
         $skkni = Skkni::query()->find($id);
         if (! $skkni) {
-            return response()->json(['message' => 'SKKNI tidak ditemukan.'], 404);
+            return $this->api(['message' => 'SKKNI tidak ditemukan.'], 404);
         }
 
         $validated = $request->validate([
@@ -567,7 +569,7 @@ class InternalController extends Controller
 
         $unitKompetensi->load(['elemenKompetensis.kriteriaKerjas']);
 
-        return response()->json([
+        return $this->api([
             'data' => $unitKompetensi,
             'from_template' => $template !== null,
             'message' => $template !== null
@@ -580,12 +582,12 @@ class InternalController extends Controller
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-skkni')) {
-            return response()->json(['message' => 'Hanya Super Admin yang berhak mengedit Unit Kompetensi.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang berhak mengedit Unit Kompetensi.'], 403);
         }
 
         $unit = UnitKompetensi::query()->find($id);
         if (! $unit) {
-            return response()->json(['message' => 'Unit Kompetensi tidak ditemukan.'], 404);
+            return $this->api(['message' => 'Unit Kompetensi tidak ditemukan.'], 404);
         }
 
         $validated = $request->validate([
@@ -598,7 +600,7 @@ class InternalController extends Controller
             'nama_uk' => $validated['judul_unit'],
         ]);
 
-        return response()->json([
+        return $this->api([
             'data' => $unit,
             'message' => 'Unit Kompetensi berhasil diperbarui.',
         ]);
@@ -608,17 +610,17 @@ class InternalController extends Controller
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-skkni')) {
-            return response()->json(['message' => 'Hanya Super Admin yang berhak menghapus Unit Kompetensi.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang berhak menghapus Unit Kompetensi.'], 403);
         }
 
         $unit = UnitKompetensi::query()->find($id);
         if (! $unit) {
-            return response()->json(['message' => 'Unit Kompetensi tidak ditemukan.'], 404);
+            return $this->api(['message' => 'Unit Kompetensi tidak ditemukan.'], 404);
         }
 
         $unit->delete();
 
-        return response()->json(['message' => 'Unit Kompetensi berhasil dihapus.']);
+        return $this->api(['message' => 'Unit Kompetensi berhasil dihapus.']);
     }
 
     public function showUnitKompetensi(int $id): JsonResponse
@@ -630,22 +632,22 @@ class InternalController extends Controller
         ])->find($id);
 
         if (! $unit) {
-            return response()->json(['message' => 'Unit Kompetensi tidak ditemukan.'], 404);
+            return $this->api(['message' => 'Unit Kompetensi tidak ditemukan.'], 404);
         }
 
-        return response()->json(['data' => $unit]);
+        return $this->api(['data' => $unit]);
     }
 
     public function updateElemenKompetensi(Request $request, int $id): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-skkni')) {
-            return response()->json(['message' => 'Hanya Super Admin yang berhak mengedit Elemen Kompetensi & KUK.'], 403);
+            return $this->api(['message' => 'Hanya Super Admin yang berhak mengedit Elemen Kompetensi & KUK.'], 403);
         }
 
         $unit = UnitKompetensi::query()->find($id);
         if (! $unit) {
-            return response()->json(['message' => 'Unit Kompetensi tidak ditemukan.'], 404);
+            return $this->api(['message' => 'Unit Kompetensi tidak ditemukan.'], 404);
         }
 
         $validated = $request->validate([
@@ -689,7 +691,7 @@ class InternalController extends Controller
             'elemenKompetensis.kriteriaKerjas' => fn ($q) => $q->orderBy('urutan')->orderBy('id_kriteria'),
         ]);
 
-        return response()->json([
+        return $this->api([
             'data' => $unit,
             'message' => 'Tabel elemen kompetensi & kriteria unjuk kerja berhasil diperbarui.',
         ]);
@@ -724,16 +726,11 @@ class InternalController extends Controller
                 return $row;
             });
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function storePelatihan(Request $request): JsonResponse
     {
-        $mode = $this->resolveMode($request);
-        if (! $this->hasCapability($mode, 'create-pelatihan')) {
-            return response()->json(['message' => 'Hanya Ketua Kejuruan (Kajur) yang dapat membuat pelatihan.'], 403);
-        }
-
         $validated = $request->validate([
             'kode_pelatihan' => ['required', 'string', 'max:100'],
             'nama_pelatihan' => ['required', 'string', 'max:255'],
@@ -741,10 +738,13 @@ class InternalController extends Controller
             'id_skkni' => ['nullable', 'integer', 'exists:skkni,id_skkni'],
             'id_penanggung_jawab' => ['nullable', 'integer', 'exists:users,id_user'],
             'tanggal_mulai' => ['nullable', 'date'],
-            'tanggal_selesai' => ['nullable', 'date'],
+            'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
             'deskripsi' => ['nullable', 'string'],
-            'status' => ['in:Draft,Berjalan,Selesai'],
+            'status' => ['nullable', 'in:Draft,Berjalan,Selesai'],
         ]);
+
+        $pelatihanModel = new \App\Models\Pelatihan(['id_kejuruan' => $validated['id_kejuruan']]);
+        \Illuminate\Support\Facades\Gate::authorize('create-pelatihan', $pelatihanModel);
 
         $id = DB::table('pelatihan')->insertGetId([
             'kode_pelatihan' => $validated['kode_pelatihan'],
@@ -773,78 +773,81 @@ class InternalController extends Controller
             ]);
         }
 
-        return response()->json(['id' => $id, 'message' => 'Pelatihan berhasil dibuat.'], 201);
+        return $this->api(['id' => $id, 'message' => 'Pelatihan berhasil dibuat.'], 201);
     }
 
     public function updatePelatihanStatus(Request $request, int $id): JsonResponse
     {
-        $mode = $this->resolveMode($request);
-        if (! $this->hasCapability($mode, 'update-status-pelatihan')) {
-            return response()->json(['message' => 'Hanya Kajur yang dapat mengubah status pelatihan.'], 403);
-        }
+        $pelatihan = \App\Models\Pelatihan::query()->findOrFail($id);
+        \Illuminate\Support\Facades\Gate::authorize('create-pelatihan', $pelatihan);
 
         $validated = $request->validate(['status' => ['required', 'in:Draft,Berjalan,Selesai']]);
-        DB::table('pelatihan')->where('id_pelatihan', $id)->update(['status' => $validated['status'], 'updated_at' => now()]);
+        $pelatihan->update(['status' => $validated['status']]);
 
-        return response()->json(['message' => 'Status pelatihan diperbarui.']);
+        return $this->api(['message' => 'Status pelatihan diperbarui.', 'data' => ['id_pelatihan' => $pelatihan->id_pelatihan, 'status' => $pelatihan->status]]);
     }
 
     public function updatePelatihanDetail(Request $request, int $id): JsonResponse
     {
-        $mode = $this->resolveMode($request);
-        if (! $this->hasCapability($mode, 'edit-pelatihan-detail')) {
-            return response()->json(['message' => 'Hanya PJ yang dapat mengedit detail & Kasi/KA UPT pelatihan.'], 403);
-        }
+        $pelatihan = \App\Models\Pelatihan::query()->findOrFail($id);
+        \Illuminate\Support\Facades\Gate::authorize('edit-identitas-pelatihan', $pelatihan);
 
         $validated = $request->validate([
             'nama_pelatihan' => ['sometimes', 'string', 'max:255'],
             'id_kasi_ps' => ['nullable', 'integer', 'exists:users,id_user'],
             'id_kepala_upt' => ['nullable', 'integer', 'exists:users,id_user'],
             'deskripsi' => ['nullable', 'string'],
+            'tanggal_mulai' => ['nullable', 'date'],
+            'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
         ]);
 
-        DB::table('pelatihan')->where('id_pelatihan', $id)->update(array_merge($validated, ['updated_at' => now()]));
+        $pelatihan->fill($validated);
+        $pelatihan->save();
 
-        return response()->json(['message' => 'Detail pelatihan & Kasi/KA UPT diperbarui.']);
+        return $this->api(['message' => 'Detail pelatihan & Kasi/KA UPT diperbarui.', 'data' => $pelatihan->fresh()]);
     }
 
     public function assignRoleOnPelatihan(Request $request, int $id): JsonResponse
     {
-        $mode = $this->resolveMode($request);
+        $pelatihan = \App\Models\Pelatihan::query()->findOrFail($id);
         $validated = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id_user'],
             'sub_role' => ['required', 'in:pj,tim'],
         ]);
 
-        if ($validated['sub_role'] === 'pj' && ! $this->hasCapability($mode, 'assign-pj')) {
-            return response()->json(['message' => 'Hanya Kajur yang dapat menunjuk PJ.'], 403);
-        }
-        if ($validated['sub_role'] === 'tim' && ! $this->hasCapability($mode, 'assign-tim')) {
-            return response()->json(['message' => 'Hanya PJ yang dapat menunjuk Tim.'], 403);
+        if ($validated['sub_role'] === 'pj') {
+            \Illuminate\Support\Facades\Gate::authorize('tunjuk-pj', $pelatihan);
+        } else {
+            \Illuminate\Support\Facades\Gate::authorize('kelola-penugasan', $pelatihan);
         }
 
-        DB::table('penugasan')->insert([
+        $attributes = [
             'user_id' => $validated['user_id'],
             'sub_role' => $validated['sub_role'],
-            'pelatihan_id' => $id,
-            'ditunjuk_oleh' => $request->user()->id_user,
-            'status' => 'aktif',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+            'pelatihan_id' => $pelatihan->id_pelatihan,
+            'kejuruan_id' => null,
+        ];
+
+        $penugasan = \App\Models\Penugasan::query()->firstOrNew($attributes);
+        $penugasan->ditunjuk_oleh = $request->user()->id_user;
+        $penugasan->status = \App\Models\Penugasan::STATUS_AKTIF;
+        $penugasan->save();
 
         if ($validated['sub_role'] === 'pj') {
-            DB::table('pelatihan')->where('id_pelatihan', $id)->update(['id_penanggung_jawab' => $validated['user_id']]);
+            $pelatihan->update(['id_penanggung_jawab' => $validated['user_id']]);
         }
 
-        return response()->json(['message' => 'Penugasan berhasil ditambahkan.'], 201);
+        return $this->api([
+            'message' => 'Penugasan berhasil ditambahkan.',
+            'data' => $penugasan->fresh(),
+        ], 201);
     }
 
     public function storeSiswa(Request $request, int $id): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'add-siswa')) {
-            return response()->json(['message' => 'Hanya PJ atau Tim yang dapat menambahkan siswa.'], 403);
+            return $this->api(['message' => 'Hanya PJ atau Tim yang dapat menambahkan siswa.'], 403);
         }
 
         $validated = $request->validate([
@@ -861,14 +864,14 @@ class InternalController extends Controller
             'updated_at' => now(),
         ]));
 
-        return response()->json(['id' => $siswaId, 'message' => 'Siswa berhasil ditambahkan.'], 201);
+        return $this->api(['id' => $siswaId, 'message' => 'Siswa berhasil ditambahkan.'], 201);
     }
 
     public function storeKurikulum(Request $request, int $id): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-kurikulum')) {
-            return response()->json(['message' => 'Hanya Tim yang dapat menambah kurikulum.'], 403);
+            return $this->api(['message' => 'Hanya Tim yang dapat menambah kurikulum.'], 403);
         }
 
         $validated = $request->validate([
@@ -904,14 +907,14 @@ class InternalController extends Controller
             'updated_at' => now(),
         ]);
 
-        return response()->json(['id' => $kurId, 'message' => 'Kurikulum & Instruktur berhasil ditambahkan.'], 201);
+        return $this->api(['id' => $kurId, 'message' => 'Kurikulum & Instruktur berhasil ditambahkan.'], 201);
     }
 
     public function storeJadwal(Request $request, int $id): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'set-jadwal')) {
-            return response()->json(['message' => 'Hanya Tim yang dapat mengatur jadwal pelatihan.'], 403);
+            return $this->api(['message' => 'Hanya Tim yang dapat mengatur jadwal pelatihan.'], 403);
         }
 
         $validated = $request->validate([
@@ -940,14 +943,14 @@ class InternalController extends Controller
             'updated_at' => now(),
         ]);
 
-        return response()->json(['id' => $jadwalId, 'message' => 'Jadwal pelatihan berhasil ditambahkan.'], 201);
+        return $this->api(['id' => $jadwalId, 'message' => 'Jadwal pelatihan berhasil ditambahkan.'], 201);
     }
 
     public function storeBahan(Request $request, int $id): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'manage-bahan')) {
-            return response()->json(['message' => 'Hanya Tim yang dapat menambah bahan pelatihan.'], 403);
+            return $this->api(['message' => 'Hanya Tim yang dapat menambah bahan pelatihan.'], 403);
         }
 
         $validated = $request->validate([
@@ -969,14 +972,14 @@ class InternalController extends Controller
             'updated_at' => now(),
         ]);
 
-        return response()->json(['id' => $bahanId, 'message' => 'Bahan pelatihan berhasil ditambahkan.'], 201);
+        return $this->api(['id' => $bahanId, 'message' => 'Bahan pelatihan berhasil ditambahkan.'], 201);
     }
 
     public function updateLaporanMengajar(Request $request, int $kurikulumId): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'laporan-mengajar')) {
-            return response()->json(['message' => 'Hanya Instruktur yang dapat mengedit laporan mengajar.'], 403);
+            return $this->api(['message' => 'Hanya Instruktur yang dapat mengedit laporan mengajar.'], 403);
         }
 
         $validated = $request->validate([
@@ -988,7 +991,7 @@ class InternalController extends Controller
             'updated_at' => now(),
         ]);
 
-        return response()->json(['message' => 'Laporan mengajar (uraian materi) berhasil disimpan.']);
+        return $this->api(['message' => 'Laporan mengajar (uraian materi) berhasil disimpan.']);
     }
 
     public function getPenilaianKuk(Request $request, int $id): JsonResponse
@@ -1023,14 +1026,14 @@ class InternalController extends Controller
                 return $el;
             });
 
-        return response()->json(['data' => $elemens]);
+        return $this->api(['data' => $elemens]);
     }
 
     public function savePenilaianKuk(Request $request, int $id): JsonResponse
     {
         $mode = $this->resolveMode($request);
         if (! $this->hasCapability($mode, 'grade-siswa')) {
-            return response()->json(['message' => 'Hanya Instruktur yang dapat memberikan penilaian KUK siswa.'], 403);
+            return $this->api(['message' => 'Hanya Instruktur yang dapat memberikan penilaian KUK siswa.'], 403);
         }
 
         $validated = $request->validate([
@@ -1059,7 +1062,7 @@ class InternalController extends Controller
             ]
         );
 
-        return response()->json(['message' => 'Penilaian KUK berhasil disimpan.']);
+        return $this->api(['message' => 'Penilaian KUK berhasil disimpan.']);
     }
 
     public function pelatihanWorkspace(int $id): JsonResponse
@@ -1083,10 +1086,10 @@ class InternalController extends Controller
             ->first();
 
         if (! $pelatihan) {
-            return response()->json(['message' => 'Pelatihan tidak ditemukan.'], 404);
+            return $this->api(['message' => 'Pelatihan tidak ditemukan.'], 404);
         }
 
-        return response()->json([
+        return $this->api([
             'data' => [
                 'pelatihan' => $pelatihan,
                 'kurikulum' => DB::table('kurikulum as kur')
@@ -1119,7 +1122,7 @@ class InternalController extends Controller
             ->orderByDesc('s.id_siswa')
             ->get();
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function penugasan(): JsonResponse
@@ -1132,7 +1135,7 @@ class InternalController extends Controller
             ->orderByDesc('pg.id')
             ->get();
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 
     public function auditLogs(): JsonResponse
@@ -1144,6 +1147,6 @@ class InternalController extends Controller
             ->limit(100)
             ->get();
 
-        return response()->json(['data' => $items]);
+        return $this->api(['data' => $items]);
     }
 }

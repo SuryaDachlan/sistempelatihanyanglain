@@ -1,53 +1,49 @@
-# API Contract — SIMPEL (`/api/v1`)
+# Pusat API Contract — SIMPEL
 
-Base URL: `http://sistempelatihanyanglain.test/api/v1`
+Dokumen ini adalah **pusat indeks API Contract** untuk ekosistem **SIMPEL** yang dipecah secara modular di folder [`docs/api-contract/`](./api-contract/).
 
-## 1. Autentikasi & Switch Mode
-| Method | Endpoint | Auth | Deskripsi |
-|---|---|---|---|
-| `POST` | `/auth/login` | Public | Login (`username`, `password`) → mengembalikan `token` Bearer + `user` + `assignments` |
-| `GET` | `/auth/me` | Bearer | Data user aktif & daftar penugasan |
-| `POST` | `/auth/logout` | Bearer | Mencabut token Bearer aktif |
+## Informasi Umum
+- **Backend Utama (Laravel 13 REST API)**: `http://sistempelatihanyanglain.test/api/v1` (definisi route di [`routes/api.php`](../routes/api.php))
+- **Analytics Service (Python FastAPI)**: `http://127.0.0.1:8001` (definisi endpoint di [`analytics-service/main.py`](../analytics-service/main.py), dilengkapi dokumentasi interaktif OpenAPI bawaan FastAPI di `http://127.0.0.1:8001/docs`)
+- **Format Kontrak**: Markdown modular manual (bukan hasil generator eksternal seperti Swagger/Stoplight).
 
-**Header Wajib Internal**:
-- `Authorization: Bearer <token>`
-- `X-Active-Assignment: <id_penugasan>` *(opsional, untuk Switch Mode ke `ketua_kejuruan`, `pj`, atau `tim`)*
+## Konvensi Penulisan
+Setiap endpoint di dalam modul kontrak mengikuti standar 9 komponen:
+1. **Deskripsi**: Nama fungsi & kegunaan endpoint
+2. **Role**: Role utama (`Super Admin`, `Instruktur`, `Manajemen`, `Peserta`) atau sub-role (`ketua_kejuruan`, `pj`, `tim`) yang berhak mengakses
+3. **Endpoint**: URL lengkap; parameter path ditandai dengan `:` (contoh: `:id`, `:nomor`), dan query parameter ditandai dengan `?`
+4. **Method**: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`
+5. **Headers**: Header wajib/opsional (`Accept: application/json`, `Content-Type`, `Authorization: Bearer <token>`, `X-Active-Assignment: <id_penugasan>`)
+6. **URL Parameter**: Penjelasan parameter `:param`
+7. **Query Parameter**: Penjelasan parameter filter `?param=`
+8. **Request Body**: Contoh JSON atau `multipart/form-data`
+9. **Success Response**: Contoh JSON respons sukses (`200 OK` / `201 Created`)
 
-## 2. Endpoint Publik (Portal Khalayak Umum)
-| Method | Endpoint | Deskripsi |
+## Daftar Modul API Contract
+
+| Modul | Cakupan Endpoint | File |
 |---|---|---|
-| `GET` | `/public/summary` | Ringkasan statistik kejuruan, SKKNI, pelatihan, dan siswa |
-| `GET` | `/public/kejuruans` | Daftar kejuruan |
-| `GET` | `/public/pelatihans` | Katalog pelatihan (`?q=`, `?status=`, `?kejuruan_id=`) |
-| `GET` | `/public/pelatihans/{id}` | Detail pelatihan, kurikulum, jadwal, jumlah siswa |
-| `POST` | `/public/pendaftaran` | Pendaftaran peserta baru dari publik |
-| `GET` | `/public/sertifikat/verify/{nomor}` | Verifikasi keaslian sertifikat |
+| **01. Autentikasi & Switch Mode** | Login, Register Publik, Profil & Mode Aktif (`/auth/me`), Logout | [01-auth.md](./api-contract/01-auth.md) |
+| **02. Portal Publik** | Summary, Kejuruan, Instruktur, Katalog & Detail Pelatihan, SKKNI & Kurikulum, Pendaftaran & Selfie, Verifikasi Sertifikat | [02-public-portal.md](./api-contract/02-public-portal.md) |
+| **03. Internal Master Data** | Dashboard, Users, Kejuruan & Kajur, SKKNI, Unit Kompetensi, Upload Template CSV/Excel, EK & KUK | [03-internal-master.md](./api-contract/03-internal-master.md) |
+| **04. Internal Pelatihan & Workspace** | Pelatihan, Status, Detail PJ, Penugasan, Kurikulum, Jadwal, Bahan, Siswa, Penilaian KUK, Laporan Mengajar, Pendaftaran, Presensi, Sertifikat, Audit Log | [04-internal-pelatihan.md](./api-contract/04-internal-pelatihan.md) |
+| **05. Python Analytics Service** | Laporan Statistik JSON, Grafik Pelatihan PNG, Grafik Presensi Plotly JSON | [05-analytics-python.md](./api-contract/05-analytics-python.md) |
 
-## 3. Endpoint Internal (Role-based)
-| Method | Endpoint | Role / Sub-Role | Deskripsi |
-|---|---|---|---|
-| `GET` | `/internal/dashboard` | Semua Internal | Data dashboard sesuai role/mode aktif |
-| `GET/POST/PUT` | `/internal/users` | Super Admin | Kelola akun user |
-| `PATCH` | `/internal/users/{id}/deactivate` | Super Admin | Nonaktifkan user non-Super Admin |
-| `GET/POST` | `/internal/kejuruans` | Super Admin | Kelola kejuruan & tunjuk Kajur |
-| `GET/POST/PUT` | `/internal/skknis` | Super Admin | Kelola SKKNI & Unit Kompetensi |
-| `GET/POST` | `/internal/pelatihans` | Kajur | Daftar & buat pelatihan |
-| `PATCH` | `/internal/pelatihans/{id}/status` | Kajur | Ubah status (`Draft`/`Berjalan`/`Selesai`) |
-| `PATCH` | `/internal/pelatihans/{id}/detail` | PJ | Edit detail & set Kasi/KA UPT |
-| `POST` | `/internal/pelatihans/{id}/assign` | Kajur / PJ | Tunjuk `pj` atau `tim` |
-| `POST` | `/internal/pelatihans/{id}/kurikulum` | Tim | Tambah kurikulum dari SKKNI + instruktur |
-| `POST` | `/internal/pelatihans/{id}/jadwal` | Tim | Tambah jadwal JP |
-| `POST` | `/internal/pelatihans/{id}/bahan` | Tim | Tambah bahan pelatihan |
-| `POST` | `/internal/pelatihans/{id}/siswa` | PJ / Tim | Tambah siswa |
-| `GET/POST` | `/internal/pelatihans/{id}/penilaian-kuk` | Instruktur | Penilaian KUK per elemen (3 kesempatan) |
-| `PATCH` | `/internal/kurikulum/{id}/laporan-mengajar` | Instruktur | Edit laporan mengajar |
-| `GET/PATCH` | `/internal/pendaftaran` | Internal | Verifikasi pendaftaran (`diterima`/`ditolak`) |
-| `GET/POST` | `/internal/pelatihans/{id}/presensi` | Internal | Pencatatan presensi per jadwal |
-| `GET/POST` | `/internal/pelatihans/{id}/sertifikat` | Internal | Penerbitan & pencabutan sertifikat |
-
-## 4. Python Analytics Service (`http://127.0.0.1:8001`)
-| Method | Endpoint | Deskripsi |
-|---|---|---|
-| `GET` | `/analytics/report` | Laporan statistik periodik JSON untuk admin/dinas |
-| `GET` | `/analytics/charts/pelatihan.png` | Grafik distribusi pelatihan (Matplotlib PNG) |
-| `GET` | `/analytics/charts/presensi.json` | Grafik proporsi presensi (Plotly JSON) |
+## Contoh Error Response Standar
+- **401 Unauthorized** *(Token tidak ada / kedaluwarsa)*:
+  ```json
+  { "message": "Unauthenticated." }
+  ```
+- **403 Forbidden** *(Role / sub-role tidak berwenang)*:
+  ```json
+  { "message": "Hanya Super Admin yang dapat menambah user." }
+  ```
+- **422 Unprocessable Entity** *(Validasi input gagal)*:
+  ```json
+  {
+    "message": "The given data was invalid.",
+    "errors": {
+      "kode_unit": ["Kode unit wajib diisi atau dicantumkan pada template."]
+    }
+  }
+  ```

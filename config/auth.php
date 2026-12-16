@@ -114,4 +114,14 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | API Token TTL (days)
+    |--------------------------------------------------------------------------
+    |
+    | Bearer tokens issued by /api/v1/auth/* expire after this many days.
+    |
+    */
+    'api_token_ttl_days' => (int) env('API_TOKEN_TTL_DAYS', 7),
+
 ];
