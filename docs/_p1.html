@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Dokumentasi SIMPEL - Fungsi Setiap Kode (Backend &amp; Frontend)</title>
+<style>
+    @page { size: A4; margin: 16mm 14mm 18mm 14mm; }
+    * { box-sizing: border-box; }
+    html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body {
+        font-family: "Segoe UI", "Calibri", Arial, sans-serif;
+        font-size: 10.2pt;
+        line-height: 1.55;
+        color: #1e293b;
+        margin: 0;
+        background: #ffffff;
+    }
+    h1, h2, h3, h4 { color: #0f172a; line-height: 1.25; margin: 0; }
+    h1.chapter {
+        font-size: 22pt;
+        padding-bottom: 8px;
+        border-bottom: 3px solid #2563eb;
+        margin-bottom: 18px;
+        page-break-before: always;
+        page-break-after: avoid;
+    }
+    h1.chapter.first { page-break-before: auto; }
+    h2 {
+        font-size: 14.5pt;
+        margin: 22px 0 8px;
+        padding-left: 10px;
+        border-left: 4px solid #2563eb;
+        page-break-after: avoid;
+    }
+    h3 {
+        font-size: 12pt;
+        margin: 16px 0 6px;
+        color: #1d4ed8;
+        page-break-after: avoid;
+    }
+    h4 { font-size: 10.8pt; margin: 12px 0 4px; color: #334155; page-break-after: avoid; }
+    p { margin: 6px 0; text-align: justify; }
+    ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+    li { margin: 3px 0; }
+    code {
+        font-family: "Consolas", "Cascadia Mono", monospace;
+        font-size: 9pt;
+        background: #f1f5f9;
+        color: #be123c;
+        padding: 1px 4px;
+        border-radius: 3px;
+    }
+    pre {
+        font-family: "Consolas", "Cascadia Mono", monospace;
+        font-size: 8.6pt;
+        line-height: 1.45;
+        background: #0f172a;
+        color: #e2e8f0;
+        padding: 10px 12px;
+        border-radius: 6px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        page-break-inside: avoid;
+        margin: 8px 0;
+    }
+    pre code { background: transparent; color: inherit; padding: 0; font-size: 8.6pt; }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 8px 0 12px;
+        font-size: 8.9pt;
+        page-break-inside: auto;
+    }
+    tr { page-break-inside: avoid; }
+    th {
+        background: #1e3a8a;
+        color: #ffffff;
+        text-align: left;
+        padding: 5px 7px;
+        font-weight: 600;
+        border: 1px solid #1e3a8a;
+    }
+    td {
+        border: 1px solid #cbd5e1;
+        padding: 5px 7px;
+        vertical-align: top;
+    }
+    tbody tr:nth-child(even) td { background: #f8fafc; }
+    .note {
+        background: #eff6ff;
+        border-left: 4px solid #3b82f6;
+        padding: 8px 12px;
+        margin: 10px 0;
+        border-radius: 0 6px 6px 0;
+        page-break-inside: avoid;
+    }
+    .warn {
+        background: #fffbeb;
+        border-left: 4px solid #f59e0b;
+        padding: 8px 12px;
+        margin: 10px 0;
+        border-radius: 0 6px 6px 0;
+        page-break-inside: avoid;
+    }
+    .ok {
+        background: #ecfdf5;
+        border-left: 4px solid #10b981;
+        padding: 8px 12px;
+        margin: 10px 0;
+        border-radius: 0 6px 6px 0;
+        page-break-inside: avoid;
+    }
+    .pill {
+        display: inline-block;
+        padding: 1px 7px;
+        border-radius: 10px;
+        font-size: 7.8pt;
+        font-weight: 700;
+        background: #dbeafe;
+        color: #1e40af;
+    }
+    .pill.green { background: #d1fae5; color: #065f46; }
+    .pill.amber { background: #fef3c7; color: #92400e; }
+    .pill.purple { background: #ede9fe; color: #5b21b6; }
+    .pill.gray { background: #e2e8f0; color: #334155; }
+    .muted { color: #64748b; }
+    .small { font-size: 8.8pt; }
+    .cover {
+        height: 262mm;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        page-break-after: always;
+        position: relative;
+    }
+    .cover .kicker {
+        font-size: 11pt;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        color: #2563eb;
+        font-weight: 700;
+    }
+    .cover h1 {
+        font-size: 38pt;
+        font-weight: 800;
+        margin: 10px 0 4px;
+        letter-spacing: -1px;
+    }
+    .cover h2 {
+        font-size: 17pt;
+        font-weight: 400;
+        color: #475569;
+        border: none;
+        padding: 0;
+        margin: 0 0 28px;
+    }
+    .cover .line {
+        width: 90px;
+        height: 5px;
+        background: linear-gradient(90deg, #2563eb, #7c3aed);
+        border-radius: 3px;
+        margin: 0 0 28px;
+    }
+    .cover .meta {
+        font-size: 10pt;
+        color: #334155;
+        line-height: 1.9;
+    }
+    .cover .meta b { color: #0f172a; }
+    .cover .footer {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        font-size: 8.5pt;
+        color: #94a3b8;
+        border-top: 1px solid #e2e8f0;
+        padding-top: 8px;
+    }
+    .toc { page-break-after: always; }
+    .toc h1 {
+        font-size: 20pt;
+        border-bottom: 3px solid #2563eb;
+        padding-bottom: 8px;
+        margin-bottom: 16px;
+    }
+    .toc ol { list-style: none; margin: 0; padding: 0; }
+    .toc > ol > li {
+        margin: 10px 0 4px;
+        font-weight: 700;
+        color: #1e3a8a;
+        font-size: 10.5pt;
+    }
+    .toc ol ol { margin: 2px 0 6px 16px; }
+    .toc ol ol li {
+        font-weight: 400;
+        color: #334155;
+        font-size: 9.6pt;
+        margin: 1px 0;
+    }
+    .file {
+        font-family: "Consolas", monospace;
+        font-size: 9.2pt;
+        background: #0f172a;
+        color: #93c5fd;
+        padding: 2px 7px;
+        border-radius: 4px;
+        display: inline-block;
+        margin: 2px 0;
+    }
+    .keep { page-break-inside: avoid; }
+    .flow {
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 10px 14px;
+        font-family: "Consolas", monospace;
+        font-size: 8.8pt;
+        line-height: 1.7;
+        page-break-inside: avoid;
+    }
+</style>
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<div class="cover">
+    <div class="kicker">Dokumentasi Teknis &amp; Panduan Belajar</div>
+    <h1>SIMPEL</h1>
+    <h2>Sistem Manajemen Pelatihan<br>Fungsi Setiap Kode: Backend &amp; Frontend</h2>
+    <div class="line"></div>
+    <div class="meta">
+        <b>Kerangka kerja:</b> Laravel 13.x &middot; PHP 8.5 &middot; MySQL<br>
+        <b>Tampilan:</b> Blade Template &middot; Tailwind CSS (CDN) &middot; Alpine.js &middot; Chart.js<br>
+        <b>Cakupan:</b> 13 Controller &middot; 15 Model &middot; 3 Middleware &middot; 20 Migrasi &middot; 1 Seeder &middot; 16 View &middot; 1 Form Request<br>
+        <b>Disusun:</b> 30 November 2026
+    </div>
+    <div class="footer">
+        Dokumen ini menjelaskan fungsi, alur, dan keterkaitan setiap berkas kode pada proyek
+        <b>sistemanajemenpelatihan</b>. Ditulis dalam bahasa Indonesia untuk keperluan pembelajaran.
+    </div>
+</div>
+
+<!-- ================= TOC ================= -->
+<div class="toc">
+    <h1>Daftar Isi</h1>
+    <ol>
+        <li>BAB 1 &mdash; Pengenalan Aplikasi
+            <ol>
+                <li>1.1 Apa itu SIMPEL</li>
+                <li>1.2 Teknologi yang Dipakai</li>
+                <li>1.3 Struktur Folder Penting</li>
+                <li>1.4 Alur Satu Kali Request</li>
+                <li>1.5 Peran, Penugasan, dan Hak Akses</li>
+                <li>1.6 Matriks Izin per Fitur</li>
+                <li>1.7 Alur Bisnis dari Awal sampai Akhir</li>
+                <li>1.8 Penugasan, Mode Kerja, dan Audit Log</li>
+            </ol>
+        </li>
+        <li>BAB 2 &mdash; Backend
+            <ol>
+                <li>2.1 bootstrap/app.php</li>
+                <li>2.2 routes/web.php</li>
+                <li>2.3 Middleware</li>
+                <li>2.4 Controller (13 berkas)</li>
+                <li>2.5 Model (15 berkas)</li>
+                <li>2.6 Migrasi Database (20 berkas)</li>
+                <li>2.7 Seeder</li>
+                <li>2.8 Konfigurasi, Environment, dan Provider</li>
+                <li>2.9 Catatan Keamanan &amp; Validasi</li>
+            </ol>
+        </li>
+        <li>BAB 3 &mdash; Frontend
+            <ol>
+                <li>3.1 Layout Utama (layouts/app.blade.php)</li>
+                <li>3.2 Halaman Login</li>
+                <li>3.3 Dashboard Super Admin &amp; Manajemen</li>
+                <li>3.4 Beranda Instruktur</li>
+                <li>3.5 Halaman Kejuruan</li>
+                <li>3.6 Halaman SKKNI</li>
+                <li>3.7 Halaman Pelatihan (Index, Create, Workspace)</li>
+                <li>3.8 Halaman Manajemen User</li>
+                <li>3.9 Halaman Error 419</li>
+                <li>3.10 Berkas CSS/JS dan Pustaka CDN</li>
+                <li>3.11 Kamus Directive Blade &amp; Alpine.js</li>
+            </ol>
+        </li>
+        <li>BAB 4 &mdash; Studi Kasus, Rumus, dan Cara Belajar
+            <ol>
+                <li>4.1 Studi Kasus: Dari Buat Pelatihan sampai Nilai</li>
+                <li>4.2 Rumus Penilaian</li>
+                <li>4.3 Urutan Membaca Kode yang Disarankan</li>
+                <li>4.4 Daftar Istilah</li>
+            </ol>
+        </li>
+        <li>LAMPIRAN
+            <ol>
+                <li>A. Daftar Berkas Lengkap</li>
+                <li>B. Akun Demo</li>
+                <li>C. Catatan Kecil yang Menarik untuk Dipelajari</li>
+            </ol>
+        </li>
+    </ol>
+</div>
+
+<!-- ================= BAB 1 ================= -->
+<h1 class="chapter">BAB 1 &mdash; Pengenalan Aplikasi</h1>
+
+<h2>1.1 Apa itu SIMPEL</h2>
+<p>
+    <b>SIMPEL (Sistem Manajemen Pelatihan)</b> adalah aplikasi web untuk mengelola pelatihan vokasi
+    berbasis standar kompetensi. Aplikasi ini menghubungkan empat hal: <b>kejuruan</b> (bidang),
+    <b>SKKNI</b> (standar kompetensi nasional beserta unit kompetensinya), <b>program pelatihan</b>
+    (beserta TIM, kurikulum, jadwal, logistik, dan peserta), serta <b>penilaian peserta</b>.
+</p>
+<p>
+    Ciri utama aplikasi ini adalah <b>workspace kolaboratif multi-role</b>. Satu halaman pelatihan
+    dipakai bersama oleh beberapa peran, tetapi tombol dan aksinya muncul sesuai izin masing-masing.
+    Izin tidak disimpan pada kolom <code>users.sub_role</code> (kolom lama sudah dihapus), melainkan
+    ditentukan oleh <b>role utama</b> dan <b>penugasan aktif</b> yang dipilih pengguna lewat dropdown
+    <b>Mode</b>. Wewenang dihitung terpusat oleh <code>AccessResolver</code> dan Gate.
+</p>
+<p>
+    Role utama hanya <code>Super Admin</code>, <code>Instruktur</code>, dan <code>Manajemen</code>.
+    Peran Ketua Kejuruan, Penanggung Jawab, dan Tim adalah <b>penugasan</b> pada tabel
+    <code>penugasan</code>, bukan role tersendiri di tabel <code>users</code>. Ketua Kejuruan membuat
+    pelatihan, menunjuk PJ, dan mengelola penugasan; PJ/Tim melalui penugasan aktif mengelola kurikulum,
+    jadwal, barang, dan peserta. Peran <code>Instruktur</code> sebagai role utama hanya memberi nilai
+    (<code>grade-siswa</code>); mendaftarkan atau menghapus siswa memakai <code>kelola-siswa</code> yang
+    berasal dari penugasan aktif atau role <code>Ketua Kejuruan</code>. Setiap perubahan mode dan aksi
+    penting dicatat ke <code>audit_logs</code>.
+</p>
+
+<h2>1.2 Teknologi yang Dipakai</h2>
+<table>
+    <thead><tr><th style="width:24%">Lapisan</th><th style="width:30%">Teknologi</th><th>Fungsi dalam proyek</th></tr></thead>
+    <tbody>
+        <tr><td>Bahasa backend</td><td>PHP 8.5</td><td>Menjalankan seluruh logika server, validasi, dan query database.</td></tr>
+        <tr><td>Framework</td><td>Laravel 13.x</td><td>Routing, controller, Eloquent ORM, migrasi, session, autentikasi, dan Blade.</td></tr>
+        <tr><td>Database</td><td>MySQL</td><td>Menyimpan user, kejuruan, SKKNI, pelatihan, kurikulum, jadwal, barang, siswa, dan nilai.</td></tr>
+        <tr><td>Template</td><td>Blade</td><td>Menggabungkan HTML dengan data PHP memakai directive seperti <code>@if</code>, <code>@foreach</code>, <code>@extends</code>.</td></tr>
+        <tr><td>Styling</td><td>Tailwind CSS via CDN</td><td>Menata tampilan langsung lewat class utility tanpa build tool.</td></tr>
+        <tr><td>Interaktivitas</td><td>Alpine.js via CDN</td><td>Membuka/menutup modal, mengganti tab, dan mengelola state form di sisi browser.</td></tr>
+        <tr><td>Grafik</td><td>Chart.js via CDN</td><td>Menampilkan diagram donat komposisi user di dashboard Super Admin.</td></tr>
+        <tr><td>Ikon</td><td>Font Awesome 6 via CDN</td><td>Ikon pada menu, tombol, dan kartu statistik.</td></tr>
+        <tr><td>Server lokal</td><td>Laravel Herd</td><td>Menyajikan aplikasi pada <code>http://sistemanajemenpelatihan.test</code>.</td></tr>
+    </tbody>
+</table>
+<div class="note">
+    <b>Kenapa memakai CDN?</b> Semua aset tampilan dimuat dari internet, sehingga proyek tidak
+    memerlukan <code>npm install</code> atau <code>npm run build</code>. Konsekuensinya, tampilan
+    membutuhkan koneksi internet saat dibuka. Berkas <code>resources/css/app.css</code> dan
+    <code>resources/js/app.js</code> tetap ada, tetapi praktis belum dipakai oleh halaman.
+</div>
+
+<h2>1.3 Struktur Folder Penting</h2>
+<table>
+    <thead><tr><th style="width:34%">Lokasi</th><th>Isi dan perannya</th></tr></thead>
+    <tbody>
+        <tr><td><code>routes/web.php</code></td><td>Daftar seluruh URL aplikasi dan penghubungnya ke controller.</td></tr>
+        <tr><td><code>bootstrap/app.php</code></td><td>Konfigurasi inti Laravel: routing web, alias middleware, dan penanganan error 419.</td></tr>
+        <tr><td><code>app/Http/Controllers/</code></td><td>13 controller yang memproses request, validasi, otorisasi, dan mengirim data ke view (termasuk <code>SwitchModeController</code> dan <code>PenugasanController</code>).</td></tr>
+        <tr><td><code>app/Http/Middleware/</code></td><td>3 middleware: <code>EnsureUserHasRole</code>, <code>EnsureNotReadOnly</code>, dan <code>ResolveActiveAssignment</code> (validasi mode tiap request).</td></tr>
+        <tr><td><code>app/Http/Requests/</code></td><td><code>StorePenugasanRequest</code>: Form Request untuk membuat penugasan, lengkap dengan otorisasi Gate.</td></tr>
+        <tr><td><code>app/Models/</code></td><td>15 model Eloquent, termasuk <code>Penugasan</code> dan <code>AuditLog</code>.</td></tr>
+        <tr><td><code>app/Support/</code></td><td><code>AccessResolver</code> (satu titik keputusan izin) dan <code>AuditLogger</code> (catalan jejak aksi).</td></tr>
+        <tr><td><code>app/Providers/</code></td><td><code>AppServiceProvider</code> mendaftarkan singleton <code>AccessResolver</code> dan seluruh Gate ability.</td></tr>
+        <tr><td><code>database/migrations/</code></td><td>20 migrasi, termasuk penghapusan <code>users.sub_role</code> dan pembuatan <code>penugasan</code> serta <code>audit_logs</code>.</td></tr>
+        <tr><td><code>database/seeders/</code></td><td><code>DatabaseSeeder</code> berisi akun demo, penugasan, dan data contoh yang saling terhubung.</td></tr>
+        <tr><td><code>resources/views/</code></td><td>16 berkas Blade: layout, autentikasi, dashboard, kejuruan, SKKNI, pelatihan, user, dan error.</td></tr>
+        <tr><td><code>resources/css/</code> &amp; <code>resources/js/</code></td><td>Titik masuk aset bawaan Laravel; belum dipakai karena Tailwind/Alpine dimuat via CDN.</td></tr>
+        <tr><td><code>config/</code></td><td>Konfigurasi app, auth, database, session, cache, queue, mail, logging, filesystem, services, dan <code>access.php</code> (sumber hak akses).</td></tr>
+        <tr><td><code>public/</code></td><td><code>index.php</code> sebagai pintu masuk, <code>.htaccess</code>, favicon, dan penanda server.</td></tr>
+        <tr><td><code>storage/</code></td><td>Log aplikasi, cache, session, dan hasil kompilasi Blade (jangan diedit manual).</td></tr>
+    </tbody>
+</table>
+
+<h2>1.4 Alur Satu Kali Request</h2>
+<p>Ketika pengguna membuka sebuah halaman, perjalanan request-nya adalah sebagai berikut:</p>
+<div class="flow">
+Browser &rarr; public/index.php &rarr; bootstrap/app.php &rarr; Middleware global web<br>
+&rarr; <code>ResolveActiveAssignment</code> (validasi penugasan di session)<br>
+&rarr; Route cocok di routes/web.php &rarr; Middleware route (auth / role)<br>
+&rarr; Controller &rarr; Gate/<code>AccessResolver</code> &rarr; Validasi (Form Request)<br>
+&rarr; Model/Eloquent &rarr; Database MySQL &rarr; <code>AuditLogger</code> (jika perlu)<br>
+&rarr; Controller mengirim data &rarr; Blade merender HTML &rarr; Response ke browser
+</div>
+<p>Contoh nyata saat membuka <code>/pelatihans/1</code>:</p>
+<ol>
+    <li>Middleware <code>auth</code> memastikan pengguna sudah login, lalu <code>ResolveActiveAssignment</code> memeriksa apakah penugasan yang dipilih di dropdown <b>Mode</b> masih aktif dan masih memiliki data pelatihan/kejuruan.</li>
+    <li>Route <code>pelatihans.show</code> cocok; <code>PelatihanController@show</code> memanggil <code>$pelatihan-&gt;load([...])</code> untuk eager loading relasi workspace.</li>
+    <li>Controller mengirim <code>$pelatihan</code>, <code>$penugasans</code>, dan <code>$activeTab</code> ke <code>pelatihans.show</code>.</li>
+    <li>Blade memanggil <code>$user-&gt;can('tunjuk-pj', $pelatihan)</code> dan ability lain; jawabannya berasal dari <code>AccessResolver</code>, bukan dari <code>active_mode</code>.</li>
+</ol>
+<div class="warn">
+    <b>Penting:</b> menyembunyikan tombol di Blade <u>bukan</u> pengamanan utama. Setiap aksi tetap
+    diperiksa ulang melalui Gate/<code>AccessResolver</code> di controller atau Form Request.
+    <code>active_mode</code> hanyalah <i>alias tampilan</i> untuk kompatibilitas dengan kode lama dan
+    tidak pernah dipakai sebagai penentu akses.
+</div>

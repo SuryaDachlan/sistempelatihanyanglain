@@ -1,0 +1,389 @@
+<!-- ================= BAB 4 ================= -->
+<h1 class="chapter">BAB 4 &mdash; Studi Kasus, Rumus, dan Cara Belajar</h1>
+
+<h2>4.1 Studi Kasus: Dari Buat Pelatihan sampai Nilai</h2>
+<p>
+    Bagian ini merangkai seluruh berkas menjadi satu cerita utuh. Ikuti urutannya sambil membuka kode
+    yang disebut, sehingga hubungan backend dan frontend terasa nyata.
+</p>
+
+<h3>Langkah 1 &mdash; Super Admin menyiapkan akun</h3>
+<ol>
+    <li>Buka <code>/users</code> &rarr; route <code>users.index</code> &rarr; <code>UserController@index</code>.</li>
+    <li>Klik "Tambah User Baru" &rarr; isi <code>nama_lengkap</code>, <code>password</code>, <code>role</code>, kejuruan, dan status.</li>
+    <li><code>UserController@store</code> menetapkan <code>username = nama_lengkap</code> persis. Password dienkripsi otomatis oleh cast <code>'hashed'</code> di model <code>User</code>; controller tidak memanggil <code>Hash::make()</code> secara manual.</li>
+    <li>Tidak ada input email/NIP/sub-role wajib dan tidak ada fitur lupa password. Email hanya dipakai seeder sebagai kunci demo, bukan kredensial login.</li>
+</ol>
+
+<h3>Langkah 2 &mdash; Login dan pembentukan mode</h3>
+<ol>
+    <li>Form login meminta <code>username</code> + <code>password</code>. <code>AuthController</code> menambahkan syarat <code>status_aktif =&gt; true</code> saat <code>Auth::attempt()</code>.</li>
+    <li>Jika gagal, pesannya <code>Kombinasi username dan kata sandi tidak cocok.</code> dan input dikembalikan dengan <code>onlyInput('username')</code>.</li>
+    <li>Setiap request melewati <code>ResolveActiveAssignment</code>. Middleware ini memastikan penugasan di sesi masih aktif, milik user yang benar, dan konteksnya valid; jika tidak, sesi mode dibersihkan dan <code>mode.invalid</code> dicatat.</li>
+</ol>
+
+<h3>Langkah 3 &mdash; Super Admin menyiapkan kejuruan dan katalog SKKNI</h3>
+<ol>
+    <li><code>KejuruanController@store</code> membuat baris <code>kejuruans</code>. Jika <code>ketua_id</code> diisi, akun tersebut mendapat <code>kejuruan_id</code> dan label <code>Ketua Kejuruan</code>; wewenang operasionalnya tetap dibaca dari Gate/penugasan.</li>
+    <li>Halaman SKKNI hanya bisa ditulis oleh Super Admin (Gate <code>manage-skkni</code>). SKKNI baru langsung berstatus <code>disetujui</code> &mdash; tidak ada alur draf instruktur dan tidak ada tombol "Input SKKNI" di beranda instruktur.</li>
+    <li>Di halaman detail, unit kompetensi dapat ditambah lewat template Excel/CSV. Elemen Kompetensi dan KUK dikelola di halaman <code>skknis/units/show</code> dan <code>skknis/units/elemen</code>.</li>
+</ol>
+
+<h3>Langkah 4 &mdash; Ketua membuat pelatihan dan menunjuk PJ</h3>
+<ol>
+    <li><code>/pelatihans/create</code> terbuka via Gate <code>create-pelatihan</code> (role Ketua atau penugasan <code>ketua_kejuruan</code>). Form tidak memuat <code>skkni_id</code>; rujukan diatur kemudian lewat "Edit Identitas".</li>
+    <li><code>PelatihanController@store</code> memvalidasi kode unik dan tanggal, lalu mengisi <code>created_by</code>. Jika PJ dipilih, <code>syncPjPenugasan()</code> langsung membuat penugasan <code>pj</code>.</li>
+    <li>Di Tab 1, form <code>tunjuk-pj</code> mengubah <code>id_penanggung_jawab</code> dan menyelaraskan penugasan PJ. Aksi ini tercatat sebagai <code>pelatihan.pj-ditunjuk</code> bila sedang berada di mode aktif.</li>
+</ol>
+
+<h3>Langkah 5 &mdash; Penugasan sub role menggantikan anggota TIM</h3>
+<ol>
+    <li>Panel "Penugasan Sub Role" pada Tab 1 menampilkan baris <code>user_id</code>, <code>sub_role</code> (<code>pj</code>, <code>ketua_kejuruan</code>, <code>tim</code>), status, dan <code>ditunjuk_oleh</code>.</li>
+    <li>POST <code>penugasans.store</code> memakai <code>StorePenugasanRequest</code>. Penugasan Ketua berkonteks kejuruan (<code>pelatihan_id = null</code>), sedangkan PJ/Tim berkonteks pelatihan.</li>
+    <li>PUT <code>penugasans.toggle-status</code> mengaktifkan/menonaktifkan baris. Tidak ada lagi <code>PelatihanTimController</code>, tab TIM, atau route <code>tim.store</code>/<code>tim.destroy</code>.</li>
+</ol>
+
+<h3>Langkah 6 &mdash; Pengguna memilih Mode</h3>
+<ol>
+    <li>Dropdown <b>Mode</b> di navbar menampilkan satu penugasan aktif per baris. POST <code>mode.activate</code> menyimpan <code>Penugasan::SESSION_KEY</code> (<code>active_assignment_id</code>) dan mencatat <code>mode.enter</code>.</li>
+    <li>POST <code>mode.normal</code> menghapus kunci sesi, mencatat <code>mode.exit</code>, dan kembali ke wewenang role utama.</li>
+    <li><code>$user-&gt;active_mode</code> hanya label tampilan dari <code>AccessResolver::activeSubRole()</code> dengan fallback <code>role_label</code>. <b>Mode bukan sumber izin</b>; sumbernya tetap Gate.</li>
+</ol>
+
+<h3>Langkah 7 &mdash; Satu keputusan izin untuk semua tombol</h3>
+<ol>
+    <li><code>AppServiceProvider</code> mendefinisikan 14 Gate dan meneruskan konteks ke singleton <code>AccessResolver</code>.</li>
+    <li><code>config/access.php</code> memuat ability per role dan per penugasan. Urutannya: akun nonaktif ditolak &rarr; role utama &rarr; penugasan aktif &rarr; kecocokan konteks.</li>
+    <li>Contoh: <code>manage-skkni</code> hanya Super Admin; <code>create-pelatihan</code>/<code>tunjuk-pj</code> Ketua; <code>kelola-kurikulum</code>, <code>kelola-jadwal</code>, <code>kelola-barang</code>, <code>kelola-siswa</code> penugasan <code>pj</code>/<code>tim</code>; <code>grade-siswa</code> role <code>Instruktur</code>; Manajemen tidak memiliki ability tulis.</li>
+</ol>
+
+<h3>Langkah 8 &mdash; PJ/Tim menyusun kurikulum, jadwal, dan barang</h3>
+<ol>
+    <li>Tab Kurikulum &rarr; POST <code>/pelatihans/{id}/kurikulums</code>; <code>total_jam</code> dihitung otomatis.</li>
+    <li>Tab Jadwal &rarr; POST <code>/pelatihans/{id}/jadwals</code>; validasi <code>jam_selesai after jam_mulai</code>.</li>
+    <li>Tab Barang &rarr; POST <code>/pelatihans/{id}/barangs</code>; kategori dan status dibatasi daftar nilai yang sah.</li>
+</ol>
+
+<h3>Langkah 9 &mdash; Kelola siswa dan penilaian</h3>
+<ol>
+    <li>Tombol "Daftarkan Siswa"/hapus siswa muncul jika <code>kelola-siswa</code> lolos Gate (Ketua atau penugasan <code>pj</code>/<code>tim</code>). <b>Role <code>Instruktur</code> tidak otomatis mendapat tombol ini.</b></li>
+    <li>Tombol "Beri Nilai Siswa" muncul jika <code>grade-siswa</code> lolos Gate, yaitu untuk role <code>Instruktur</code>.</li>
+    <li>POST <code>/siswas/{id}/penilaians</code> &rarr; <code>PenilaianController@storeOrUpdate</code> menghitung nilai akhir dan predikat; kartu siswa langsung menampilkan rekapitulasi.</li>
+    <li>Aksi penting saat mode aktif dicatat <code>AuditLogger::logIfActiveMode()</code>, mis. <code>kurikulum.dibuat</code>, <code>jadwal.dibuat</code>, <code>barang.dibuat</code>, <code>siswa.didaftarkan</code>, dan <code>penilaian.disimpan</code>.</li>
+</ol>
+
+<div class="flow">
+Super Admin (akun, kejuruan, SKKNI) &rarr; Ketua (pelatihan, PJ, penugasan)<br>
+&rarr; Mode aktif (pj/ketua_kejuruan/tim) &rarr; Gate + AccessResolver + config/access.php<br>
+&rarr; PJ/Tim (kurikulum, jadwal, barang, siswa) &rarr; Instruktur (nilai)<br>
+&rarr; Sistem (nilai akhir, predikat, audit log)
+</div>
+
+<h2>4.2 Rumus Penilaian</h2>
+<p>Nilai akhir dihitung di <code>PenilaianController@storeOrUpdate</code> dengan bobot tetap:</p>
+<div class="flow">
+Nilai Akhir = (Nilai Teori &times; 30%) + (Nilai Praktek &times; 50%) + (Nilai Sikap &times; 20%)<br><br>
+Predikat = "Kompeten" jika Nilai Akhir &ge; 75<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= "Belum Kompeten" jika &lt; 75
+</div>
+<p>Contoh dari data seeder:</p>
+<table>
+    <thead><tr><th>Komponen</th><th>Nilai</th><th>Bobot</th><th>Kontribusi</th></tr></thead>
+    <tbody>
+        <tr><td>Teori</td><td>85</td><td>30%</td><td>25,50</td></tr>
+        <tr><td>Praktek</td><td>90</td><td>50%</td><td>45,00</td></tr>
+        <tr><td>Sikap</td><td>88</td><td>20%</td><td>17,60</td></tr>
+        <tr><td colspan="3"><b>Nilai Akhir</b></td><td><b>88,10 &rarr; Kompeten</b></td></tr>
+    </tbody>
+</table>
+<pre><code>$nilaiAkhir = ($nilai_teori * 0.3)
+            + ($nilai_praktek * 0.5)
+            + ($nilai_sikap * 0.2);
+
+$predikat = ($nilaiAkhir &gt;= 75) ? 'Kompeten' : 'Belum Kompeten';</code></pre>
+<div class="note">
+    <b>Mengapa 30/50/20?</b> Pelatihan vokasi menekankan kemampuan praktik, sehingga bobot praktek
+    paling besar. Sikap tetap dinilai karena merupakan bagian dari kompetensi kerja. Bobot ini
+    ditulis langsung di controller; jika ingin dapat diubah, pindahkan ke tabel pengaturan atau
+    <code>config/</code>.
+</div>
+
+<h2>4.3 Urutan Membaca Kode yang Disarankan</h2>
+<ol>
+    <li><b>Gambaran:</b> <code>routes/web.php</code> &mdash; lihat semua URL, termasuk <code>mode.activate</code>, <code>mode.normal</code>, dan <code>penugasans.*</code>.</li>
+    <li><b>Aturan izin:</b> <code>config/access.php</code> &rarr; <code>app/Support/AccessResolver.php</code> &rarr; <code>app/Providers/AppServiceProvider.php</code>. Ketiga berkas ini adalah satu sumber kebenaran.</li>
+    <li><b>Sesi mode:</b> <code>app/Http/Middleware/ResolveActiveAssignment.php</code> dan <code>app/Http/Controllers/SwitchModeController.php</code>.</li>
+    <li><b>Alur data:</b> <code>database/migrations/</code> &mdash; perhatikan migrasi lanjutan yang menghapus <code>users.sub_role</code> serta membuat <code>penugasan</code> dan <code>audit_logs</code>.</li>
+    <li><b>Model:</b> <code>app/Models/User.php</code>, <code>Penugasan.php</code>, <code>Pelatihan.php</code>, dan <code>AuditLog.php</code>.</li>
+    <li><b>Logika:</b> <code>app/Http/Controllers/</code> &mdash; mulai dari <code>AuthController</code>, lalu <code>PelatihanController</code>, <code>PenugasanController</code>, dan controller modul.</li>
+    <li><b>Tampilan:</b> <code>resources/views/layouts/app.blade.php</code> &rarr; <code>pelatihans/show.blade.php</code> &rarr; halaman lain.</li>
+    <li><b>Penyatuan:</b> <code>database/seeders/DatabaseSeeder.php</code> &mdash; lihat akun demo dan penugasan yang sudah siap dipilih lewat Mode.</li>
+</ol>
+<div class="ok">
+    <b>Tips belajar:</b> buka dua panel berdampingan &mdash; satu untuk route, satu untuk controller.
+    Setiap kali menemukan <code>route('nama')</code> di Blade, cari definisinya di <code>routes/web.php</code>,
+    lalu telusuri method controller-nya. Pola ini mempercepat pemahaman secara signifikan.
+</div>
+
+<h2>4.4 Daftar Istilah</h2>
+<table>
+    <thead><tr><th style="width:24%">Istilah</th><th>Arti dalam konteks proyek</th></tr></thead>
+    <tbody>
+        <tr><td>Kejuruan</td><td>Bidang atau divisi pelatihan, mis. Teknologi Informasi dan Komunikasi.</td></tr>
+        <tr><td>SKKNI</td><td>Standar Kompetensi Kerja Nasional Indonesia; dokumen rujukan berisi unit kompetensi.</td></tr>
+        <tr><td>Unit Kompetensi</td><td>Satu butir kemampuan kerja dalam SKKNI, mis. "Mengimplementasikan User Interface".</td></tr>
+        <tr><td>Pelatihan</td><td>Program vokasi yang dilaksanakan pada periode tertentu.</td></tr>
+        <tr><td>Role Utama</td><td>Kelompok akun di <code>config/access.php</code>: Super Admin, Instruktur, atau Manajemen. Label lama tetap dikenal, tetapi tidak menjadi sumber wewenang operasional.</td></tr>
+        <tr><td>Mode</td><td>Pilihan penugasan aktif di sesi. Mengubah Mode mengubah label dan konteks Gate, bukan menambah izin secara manual.</td></tr>
+        <tr><td>Penugasan</td><td>Baris yang menghubungkan user dengan <code>pj</code>, <code>ketua_kejuruan</code>, atau <code>tim</code> pada pelatihan/kejuruan tertentu.</td></tr>
+        <tr><td>AccessResolver</td><td>Kelas singleton yang menjawab satu pertanyaan: apakah user boleh melakukan ability tertentu pada konteks ini?</td></tr>
+        <tr><td>Gate</td><td>Facade Laravel yang memanggil <code>AccessResolver</code>; dipakai lewat <code>@can</code>, <code>$user-&gt;can()</code>, atau <code>Gate::authorize()</code>.</td></tr>
+        <tr><td>PJ</td><td>Penanggung Jawab pelatihan; bertindak lewat penugasan <code>pj</code> untuk mengelola pelatihan dan isi workspace.</td></tr>
+        <tr><td>Tim</td><td>Label penugasan <code>tim</code> pada satu pelatihan; anggotanya mengelola kurikulum, jadwal, barang, dan siswa. Bukan lagi tabel pivot terpisah.</td></tr>
+        <tr><td>Username</td><td>Kredensial login yang sama persis dengan Nama Lengkap; bukan email.</td></tr>
+        <tr><td>Audit Log</td><td>Catatan aksi penting di tabel <code>audit_logs</code>, terutama saat pengguna berada dalam mode aktif.</td></tr>
+        <tr><td>Kurikulum / Silabus</td><td>Daftar materi beserta alokasi jam teori dan praktek.</td></tr>
+        <tr><td>JP</td><td>Jam Pelajaran; satuan alokasi waktu pada kurikulum.</td></tr>
+        <tr><td>Predikat</td><td>Hasil akhir penilaian: Kompeten atau Belum Kompeten.</td></tr>
+        <tr><td>Eloquent</td><td>ORM Laravel yang memetakan tabel ke model dan relasi.</td></tr>
+        <tr><td>Eager loading</td><td>Memuat relasi sekaligus dengan <code>with()</code>/<code>load()</code> untuk menghindari query berulang (N+1).</td></tr>
+        <tr><td>Route model binding</td><td>Laravel otomatis mengubah <code>{pelatihan}</code> menjadi objek <code>Pelatihan</code> berdasarkan ID.</td></tr>
+        <tr><td>Middleware</td><td>Lapisan pemeriksaan sebelum request mencapai controller: <code>auth</code>, <code>role</code>, dan <code>active-assignment</code> yang memvalidasi sesi Mode tiap request.</td></tr>
+        <tr><td>CSRF</td><td>Token keamanan agar form tidak dapat dikirim dari situs lain.</td></tr>
+        <tr><td>Session</td><td>Penyimpanan status login dan pesan flash antar-request.</td></tr>
+        <tr><td>Flash message</td><td>Pesan sekali tampil (<code>success</code>, <code>error</code>, <code>info</code>) setelah redirect.</td></tr>
+        <tr><td>Mass assignment</td><td>Pengisian banyak kolom sekaligus; dibatasi oleh <code>$fillable</code>.</td></tr>
+        <tr><td>Migrasi</td><td>Berkas PHP yang membentuk/mengubah struktur tabel secara versioned.</td></tr>
+        <tr><td>Seeder</td><td>Berkas pengisi data awal/demo.</td></tr>
+        <tr><td>Blade</td><td>Template engine Laravel dengan directive <code>@if</code>, <code>@foreach</code>, dsb.</td></tr>
+        <tr><td>Alpine.js</td><td>Pustaka JavaScript ringan untuk state di HTML (<code>x-data</code>, <code>x-show</code>).</td></tr>
+        <tr><td>Guard</td><td>Mekanisme autentikasi; proyek memakai guard <code>web</code> berbasis session.</td></tr>
+    </tbody>
+</table>
+
+<!-- ================= LAMPIRAN ================= -->
+<h1 class="chapter">Lampiran</h1>
+
+<h2>Lampiran A &mdash; Daftar Berkas Lengkap</h2>
+<p class="small muted">
+    Daftar ini mencakup berkas kode aplikasi. Folder <code>vendor/</code>, <code>node_modules/</code>,
+    dan berkas hasil kompilasi di <code>storage/</code> tidak dirinci karena bukan kode yang ditulis
+    untuk proyek ini.
+</p>
+
+<h3>A.1 Backend &mdash; konfigurasi dan routing</h3>
+<table>
+    <thead><tr><th style="width:44%">Berkas</th><th>Peran</th></tr></thead>
+    <tbody>
+        <tr><td><code>bootstrap/app.php</code></td><td>Konfigurasi routing, alias <code>role</code>/<code>readonly</code>/<code>active-assignment</code>, penanganan error 419.</td></tr>
+        <tr><td><code>routes/web.php</code></td><td>Seluruh definisi route web, termasuk mode, penugasan, SKKNI, dan pelatihan.</td></tr>
+        <tr><td><code>routes/console.php</code></td><td>Titik masuk perintah console kustom (masih bawaan).</td></tr>
+        <tr><td><code>config/access.php</code></td><td>Satu sumber kebenaran: 14 ability per role/penugasan, kunci sesi, dan daftar ability kontekstual.</td></tr>
+        <tr><td><code>app/Providers/AppServiceProvider.php</code></td><td>Singleton <code>AccessResolver</code> dan definisi 14 Gate.</td></tr>
+        <tr><td><code>config/app.php</code></td><td>Nama, environment, timezone, locale, provider.</td></tr>
+        <tr><td><code>config/auth.php</code></td><td>Guard <code>web</code> dan provider <code>users</code>.</td></tr>
+        <tr><td><code>config/database.php</code></td><td>Koneksi MySQL dan koneksi lain.</td></tr>
+        <tr><td><code>config/session.php</code></td><td>Driver session, masa hidup, cookie.</td></tr>
+        <tr><td><code>config/cache.php</code>, <code>queue.php</code></td><td>Store cache dan koneksi antrean.</td></tr>
+        <tr><td><code>config/filesystems.php</code>, <code>logging.php</code>, <code>mail.php</code>, <code>services.php</code></td><td>Penyimpanan, log, email, dan layanan pihak ketiga.</td></tr>
+        <tr><td><code>.env</code></td><td>Nilai lingkungan nyata: DB, session, cache, queue, APP_URL.</td></tr>
+        <tr><td><code>composer.json</code></td><td>Dependensi PHP dan skrip Composer.</td></tr>
+    </tbody>
+</table>
+
+<h3>A.2 Backend &mdash; controller, middleware, dan support</h3>
+<table>
+    <thead><tr><th style="width:44%">Berkas</th><th>Peran</th></tr></thead>
+    <tbody>
+        <tr><td><code>app/Http/Controllers/Controller.php</code></td><td>Kelas dasar abstrak untuk semua controller.</td></tr>
+        <tr><td><code>app/Http/Controllers/AuthController.php</code></td><td>Login <code>username</code>, logout, regenerasi session.</td></tr>
+        <tr><td><code>app/Http/Controllers/DashboardController.php</code></td><td>Dashboard statistik dan beranda instruktur.</td></tr>
+        <tr><td><code>app/Http/Controllers/KejuruanController.php</code></td><td>CRUD kejuruan dan penunjukan ketua.</td></tr>
+        <tr><td><code>app/Http/Controllers/SkkniController.php</code></td><td>Katalog SKKNI, unit, elemen, dan KUK (Super Admin).</td></tr>
+        <tr><td><code>app/Http/Controllers/PelatihanController.php</code></td><td>CRUD pelatihan, workspace, PJ, dan identitas pelatihan.</td></tr>
+        <tr><td><code>app/Http/Controllers/SwitchModeController.php</code></td><td>Aktivasi/nonaktifasi penugasan di sesi + audit <code>mode.enter</code>/<code>mode.exit</code>.</td></tr>
+        <tr><td><code>app/Http/Controllers/PenugasanController.php</code></td><td>Tambah penugasan dan ubah status aktif/nonaktif.</td></tr>
+        <tr><td><code>app/Http/Requests/StorePenugasanRequest.php</code></td><td>Validasi <code>user_id</code> dan <code>sub_role</code> dari daftar penugasan.</td></tr>
+        <tr><td><code>app/Http/Controllers/KurikulumController.php</code></td><td>Materi, jam teori/praktek, total jam.</td></tr>
+        <tr><td><code>app/Http/Controllers/JadwalController.php</code></td><td>Jadwal sesi dan validasi waktu.</td></tr>
+        <tr><td><code>app/Http/Controllers/BarangController.php</code></td><td>Logistik, kategori, status ketersediaan.</td></tr>
+        <tr><td><code>app/Http/Controllers/PenilaianController.php</code></td><td>Siswa, nilai akhir/predikat, izin <code>kelola-siswa</code> vs <code>grade-siswa</code>.</td></tr>
+        <tr><td><code>app/Http/Controllers/UserController.php</code></td><td>Manajemen akun Super Admin (tanpa email/NIP/sub-role input).</td></tr>
+        <tr><td><code>app/Support/AccessResolver.php</code></td><td>Satu titik keputusan izin berdasarkan role, penugasan, dan konteks.</td></tr>
+        <tr><td><code>app/Support/AuditLogger.php</code></td><td>Pencatatan aksi + <code>logIfActiveMode()</code> untuk aksi penting.</td></tr>
+        <tr><td><code>app/Http/Middleware/EnsureUserHasRole.php</code></td><td>Pemeriksaan role dan status aktif pada grup route tertentu.</td></tr>
+        <tr><td><code>app/Http/Middleware/EnsureNotReadOnly.php</code></td><td>Alias <code>readonly</code>; Manajemen kini dibatasi lewat ability kosong di <code>config/access.php</code>.</td></tr>
+        <tr><td><code>app/Http/Middleware/ResolveActiveAssignment.php</code></td><td>Memvalidasi sesi mode tiap request dan mencatat <code>mode.invalid</code>.</td></tr>
+    </tbody>
+</table>
+
+<h3>A.3 Backend &mdash; model</h3>
+<table>
+    <thead><tr><th style="width:44%">Berkas</th><th>Peran</th></tr></thead>
+    <tbody>
+        <tr><td><code>app/Models/User.php</code></td><td>Autentikasi, role utama, username, cast password <code>hashed</code>, label <code>active_mode</code>, relasi penugasan.</td></tr>
+        <tr><td><code>app/Models/Kejuruan.php</code></td><td>Bidang, ketua, daftar user/SKKNI/pelatihan.</td></tr>
+        <tr><td><code>app/Models/Skkni.php</code></td><td>Dokumen standar, pembuat, unit kompetensi.</td></tr>
+        <tr><td><code>app/Models/UnitKompetensi.php</code></td><td>Unit dalam SKKNI dan relasi ke elemen/kurikulum.</td></tr>
+        <tr><td><code>app/Models/ElemenKompetensi.php</code>, <code>KriteriaKerja.php</code></td><td>Elemen dan KUK pada unit kompetensi.</td></tr>
+        <tr><td><code>app/Models/Pelatihan.php</code></td><td>Program, PJ, penugasan, kurikulum, jadwal, barang, siswa, pembiayaan.</td></tr>
+        <tr><td><code>app/Models/Penugasan.php</code></td><td>Penugasan <code>pj</code>/<code>ketua_kejuruan</code>/<code>tim</code>, kunci sesi, status, dan label konteks.</td></tr>
+        <tr><td><code>app/Models/AuditLog.php</code></td><td>Jejak aksi: user, aksi, subjek, konteks, IP, dan user agent.</td></tr>
+        <tr><td><code>app/Models/Kurikulum.php</code></td><td>Materi, alokasi jam, unit rujukan.</td></tr>
+        <tr><td><code>app/Models/JadwalPelajaran.php</code></td><td>Sesi, waktu, ruangan, instruktur, metode.</td></tr>
+        <tr><td><code>app/Models/BarangPelatihan.php</code></td><td>Barang/logistik dan statusnya.</td></tr>
+        <tr><td><code>app/Models/Siswa.php</code></td><td>Peserta dan nilai-nilainya.</td></tr>
+        <tr><td><code>app/Models/Penilaian.php</code></td><td>Nilai teori/praktek/sikap/akhir dan predikat.</td></tr>
+        <tr><td><code>app/Models/Pembiayaan.php</code></td><td>Rencana/realisasi anggaran pelatihan.</td></tr>
+    </tbody>
+</table>
+
+<h3>A.4 Backend &mdash; database</h3>
+<p class="small muted">Ada <b>20 berkas migrasi</b>: 3 bawaan Laravel dan 17 migrasi domain. Baca sebagai riwayat, bukan skema akhir.</p>
+<table>
+    <thead><tr><th style="width:56%">Berkas migrasi</th><th>Tabel / perubahan</th></tr></thead>
+    <tbody>
+        <tr><td><code>0001_01_01_000000_create_users_table.php</code></td><td>users, password_reset_tokens, sessions</td></tr>
+        <tr><td><code>0001_01_01_000001_create_cache_table.php</code></td><td>cache, cache_locks</td></tr>
+        <tr><td><code>0001_01_01_000002_create_jobs_table.php</code></td><td>jobs, job_batches, failed_jobs</td></tr>
+        <tr><td><code>2026_11_12_000001_create_kejuruans_table.php</code></td><td>kejuruans</td></tr>
+        <tr><td><code>2026_11_12_000002_add_profile_fields_to_users_table.php</code></td><td>Profil awal: role, sub_role lama, kejuruan, nip, telepon, status</td></tr>
+        <tr><td><code>2026_11_12_000003_create_skknis_table.php</code></td><td>skknis</td></tr>
+        <tr><td><code>2026_11_12_000004_create_unit_kompetensis_table.php</code></td><td>unit_kompetensis</td></tr>
+        <tr><td><code>2026_11_12_000005_create_pelatihans_table.php</code></td><td>pelatihans</td></tr>
+        <tr><td><code>2026_11_12_000006_create_pelatihan_tims_table.php</code></td><td>pelatihan_tims (tabel awal, sudah bukan sumber keanggotaan)</td></tr>
+        <tr><td><code>2026_11_12_000007_create_kurikulums_table.php</code></td><td>kurikulums</td></tr>
+        <tr><td><code>2026_11_12_000008_create_jadwal_pelajarans_table.php</code></td><td>jadwal_pelajarans</td></tr>
+        <tr><td><code>2026_11_12_000009_create_barang_pelatihans_table.php</code></td><td>barang_pelatihans</td></tr>
+        <tr><td><code>2026_11_12_000010_create_siswas_table.php</code></td><td>siswas</td></tr>
+        <tr><td><code>2026_11_12_000011_create_penilaians_table.php</code></td><td>penilaians</td></tr>
+        <tr><td><code>2026_11_13_000001_upgrade_to_reference_schema.php</code></td><td>Penyelarasan nama/kolom ke skema referensi</td></tr>
+        <tr><td><code>2026_11_13_000002_create_reference_support_tables.php</code></td><td>Tabel pendukung referensi (elemen, kriteria, pembiayaan)</td></tr>
+        <tr><td><code>2026_11_14_000001_align_schema_with_erd.php</code></td><td>Penyesuaian akhir dengan ERD</td></tr>
+        <tr><td><code>2026_11_20_125216_remove_sub_role_from_users_table.php</code></td><td>Menghapus <code>users.sub_role</code></td></tr>
+        <tr><td><code>2026_11_29_165455_create_penugasan_table.php</code></td><td>penugasan (sub role aktif)</td></tr>
+        <tr><td><code>2026_11_29_165455_create_audit_logs_table.php</code></td><td>audit_logs</td></tr>
+        <tr><td><code>database/seeders/DatabaseSeeder.php</code></td><td>Data demo: 8 akun, kejuruan, SKKNI, unit/elemen/KUK, pelatihan, 3 penugasan, kurikulum, jadwal, barang, siswa, nilai.</td></tr>
+    </tbody>
+</table>
+
+<h3>A.5 Frontend &mdash; view Blade</h3>
+<table>
+    <thead><tr><th style="width:44%">Berkas</th><th>Peran</th></tr></thead>
+    <tbody>
+        <tr><td><code>resources/views/layouts/app.blade.php</code></td><td>Layout induk: dropdown <b>Mode</b>, header, sidebar berbasis Gate, notifikasi, footer.</td></tr>
+        <tr><td><code>resources/views/auth/login.blade.php</code></td><td>Halaman login mandiri: <code>username</code> + <code>password</code>, tanpa email/lupa password.</td></tr>
+        <tr><td><code>resources/views/dashboard/index.blade.php</code></td><td>Dashboard statistik + panel Distribusi Pengguna (Chart.js) untuk Super Admin.</td></tr>
+        <tr><td><code>resources/views/dashboard/instruktur.blade.php</code></td><td>Beranda instruktur; tidak ada kartu "Tambah SKKNI".</td></tr>
+        <tr><td><code>resources/views/kejuruans/index.blade.php</code></td><td>Katalog kejuruan, modal tambah/edit, hapus.</td></tr>
+        <tr><td><code>resources/views/kejuruans/pelatihans.blade.php</code></td><td>Daftar pelatihan per kejuruan.</td></tr>
+        <tr><td><code>resources/views/skknis/index.blade.php</code></td><td>Tabel katalog SKKNI, filter, modal tambah/edit (Super Admin).</td></tr>
+        <tr><td><code>resources/views/skknis/show.blade.php</code></td><td>Detail SKKNI, unit kompetensi, template Excel/CSV.</td></tr>
+        <tr><td><code>resources/views/skknis/units/show.blade.php</code>, <code>elemen.blade.php</code></td><td>Detail unit, Elemen Kompetensi, dan Kriteria Unjuk Kerja.</td></tr>
+        <tr><td><code>resources/views/pelatihans/index.blade.php</code></td><td>Katalog pelatihan dan ringkasan isi workspace.</td></tr>
+        <tr><td><code>resources/views/pelatihans/create.blade.php</code></td><td>Form pembuatan pelatihan (Ketua/penugasan ketua).</td></tr>
+        <tr><td><code>resources/views/pelatihans/show.blade.php</code></td><td>Workspace lima tab: Ringkasan/PJ, Kurikulum, Jadwal, Logistik, Siswa &amp; Penilaian.</td></tr>
+        <tr><td><code>resources/views/users/index.blade.php</code></td><td>Manajemen akun: username mengikuti nama, tanpa NIP/email input, tanpa hapus.</td></tr>
+        <tr><td><code>resources/views/errors/419.blade.php</code></td><td>Halaman sesi kedaluwarsa.</td></tr>
+        <tr><td><code>resources/views/welcome.blade.php</code></td><td>Halaman sambutan bawaan Laravel; tidak dipakai route utama.</td></tr>
+        <tr><td><code>resources/css/app.css</code></td><td>Import Tailwind dan tema font (belum dipakai halaman).</td></tr>
+        <tr><td><code>resources/js/app.js</code></td><td>Titik masuk JavaScript (masih kosong).</td></tr>
+    </tbody>
+</table>
+
+<h3>A.6 Frontend &mdash; aset publik</h3>
+<table>
+    <thead><tr><th style="width:44%">Berkas</th><th>Peran</th></tr></thead>
+    <tbody>
+        <tr><td><code>public/index.php</code></td><td>Pintu masuk semua request HTTP.</td></tr>
+        <tr><td><code>public/.htaccess</code></td><td>Aturan rewrite Apache (dipakai Herd).</td></tr>
+        <tr><td><code>public/favicon.ico</code></td><td>Ikon tab browser.</td></tr>
+        <tr><td><code>public/robots.txt</code></td><td>Aturan crawler.</td></tr>
+        <tr><td><code>public/hot</code>, <code>public/fonts-manifest.dev.json</code></td><td>Penanda server pengembangan Herd/Vite; bukan kode aplikasi.</td></tr>
+    </tbody>
+</table>
+
+<h2>Lampiran B &mdash; Akun Demo</h2>
+<p>
+    Semua akun memakai password <code>password</code>. Jalankan <code>php artisan db:seed</code> jika data belum ada.
+    <b>Login memakai Username persis seperti Nama Lengkap di bawah ini</b>, bukan alamat email.
+    Email <code>@simpel.test</code> hanya dipakai seeder sebagai kunci data demo.
+</p>
+<table>
+    <thead><tr><th style="width:34%">Username (= Nama Lengkap)</th><th style="width:24%">Role Utama</th><th>Penugasan tersedia</th></tr></thead>
+    <tbody>
+        <tr><td><code>Super Admin</code></td><td>Super Admin</td><td>&mdash;</td></tr>
+        <tr><td><code>Budi Ketua Kejuruan</code></td><td>Ketua Kejuruan</td><td><code>ketua_kejuruan</code> (kejuruan TIK)</td></tr>
+        <tr><td><code>Sari Penanggung Jawab</code></td><td>Penanggung Jawab</td><td><code>pj</code> (PLT-2026-001)</td></tr>
+        <tr><td><code>Andi Pengelola Pelatihan</code></td><td>Instruktur</td><td><code>tim</code> (PLT-2026-001)</td></tr>
+        <tr><td><code>Rina Instruktur</code></td><td>Instruktur</td><td>&mdash; (hanya <code>grade-siswa</code>)</td></tr>
+        <tr><td><code>Dewi Manajemen</code></td><td>Manajemen</td><td>&mdash;</td></tr>
+        <tr><td><code>Hendra Wijaya</code></td><td>Manajemen</td><td>&mdash; (Kepala UPT)</td></tr>
+        <tr><td><code>Gita Prameswari</code></td><td>Manajemen</td><td>&mdash; (Kepala KASI)</td></tr>
+    </tbody>
+</table>
+<div class="note">
+    <b>Cara mencoba alur lengkap:</b> login sebagai <code>Super Admin</code>, lalu logout dan login sebagai
+    <code>Budi Ketua Kejuruan</code>, <code>Sari Penanggung Jawab</code>, <code>Andi Pengelola Pelatihan</code>,
+    dan <code>Rina Instruktur</code>. Pada pelatihan <b>PLT-2026-001</b>, pilih Mode di navbar dan
+    bandingkan tombol yang muncul di workspace. Perhatikan bahwa <code>Rina Instruktur</code> hanya
+    melihat tombol "Beri Nilai Siswa", bukan "Daftarkan Siswa".
+</div>
+
+<h2>Lampiran C &mdash; Catatan Kecil yang Menarik untuk Dipelajari</h2>
+<table>
+    <thead><tr><th style="width:30%">Temuan</th><th>Penjelasan dan saran</th></tr></thead>
+    <tbody>
+        <tr>
+            <td><code>active_mode</code> bukan sumber izin</td>
+            <td>Accessor ini hanya label dari penugasan aktif dengan fallback <code>role_label</code>. Tombol dan aksi memakai Gate; mengganti Mode akan mengubah konteks Gate, bukan menambah hak secara manual.</td>
+        </tr>
+        <tr>
+            <td><code>sub_role</code> sudah bukan kolom user</td>
+            <td>Kolom lama dihapus oleh migrasi <code>2026_11_20</code>. Nilai sub role kini ada di tabel <code>penugasan</code>. <code>sub_role_label</code> pada model <code>User</code> hanya label tampilan di halaman users.</td>
+        </tr>
+        <tr>
+            <td>Login tanpa email dan lupa password</td>
+            <td>Kredensialnya <code>username</code> + <code>password</code>, dengan username sama persis dengan Nama Lengkap. Password hanya bisa diubah Super Admin; tidak ada tautan lupa password.</td>
+        </tr>
+        <tr>
+            <td>Mode divalidasi ulang tiap request</td>
+            <td><code>ResolveActiveAssignment</code> appended ke middleware <code>web</code>. Penugasan yang dinonaktifkan atau tidak cocok langsung dibersihkan dari sesi dan tercatat sebagai <code>mode.invalid</code>.</td>
+        </tr>
+        <tr>
+            <td>Audit hanya untuk aksi penting</td>
+            <td><code>AuditLogger::log()</code> dipakai untuk masuk/keluar mode, sedangkan <code>logIfActiveMode()</code> mencatat aksi tulis hanya bila pengguna sedang memilih penugasan aktif. Ini menjaga log tetap fokus pada aktivitas operasional.</td>
+        </tr>
+        <tr>
+            <td>Logout memakai flash <code>info</code></td>
+            <td><code>AuthController@logout</code> mengirim <code>with('info', ...)</code>, sedangkan layout utama menangani <code>success</code> dan <code>error</code>. Halaman login menampilkan <code>info</code>, jadi pesan tetap terlihat; untuk konsistensi bisa ditambahkan penanganan <code>info</code> di layout.</td>
+        </tr>
+        <tr>
+            <td>Form Request baru di penugasan</td>
+            <td><code>StorePenugasanRequest</code> sudah memvalidasi penugasan, tetapi modul lain masih memakai <code>$request-&gt;validate()</code> di controller. Policy belum dipakai karena Gate + <code>AccessResolver</code> sudah menjadi satu titik otorisasi.</td>
+        </tr>
+        <tr>
+            <td>Belum ada rate limit login</td>
+            <td>Percobaan login belum dibatasi. Laravel menyediakan <code>RateLimiter</code> yang dapat ditambahkan pada <code>AuthController@login</code>.</td>
+        </tr>
+        <tr>
+            <td>Aset sepenuhnya via CDN</td>
+            <td>Praktis untuk pengembangan, tetapi produksi sebaiknya memakai aset lokal yang di-build agar tidak bergantung pada internet dan lebih cepat.</td>
+        </tr>
+    </tbody>
+</table>
+
+<div class="ok">
+    <b>Penutup.</b> Dokumentasi ini menjelaskan fungsi setiap berkas kode pada aplikasi SIMPEL,
+    dipisahkan menjadi backend dan frontend, serta dilengkapi alur bisnis, aturan akses, rumus
+    penilaian, dan catatan pembelajaran. Dengan memahami urutan
+    <b>config/access.php &rarr; Gate/AccessResolver &rarr; route &rarr; controller &rarr; model &rarr; view</b>,
+    seluruh aplikasi dapat ditelusuri secara sistematis.
+</div>
+
+<p class="small muted" style="margin-top:24px; border-top:1px solid #e2e8f0; padding-top:10px;">
+    Dokumentasi SIMPEL &mdash; disusun 12 November 2026, diperbarui 30 November 2026. Berkas sumber: <code>sistemanajemenpelatihan</code>.
+</p>
+
+</body>
+</html>

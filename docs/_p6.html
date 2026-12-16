@@ -1,0 +1,185 @@
+<!-- ================= BAB 3 ================= -->
+<h1 class="chapter">BAB 3 &mdash; Frontend</h1>
+<p>
+    Bagian ini membahas seluruh berkas tampilan (Blade), mulai dari layout induk, halaman login,
+    dashboard, katalog data, workspace pelatihan, hingga halaman error. Fokusnya: <b>apa yang
+    ditampilkan, data apa yang dipakai, dan aksi apa yang bisa dilakukan pengguna</b>.
+</p>
+
+<h2>3.1 Layout Utama &mdash; layouts/app.blade.php</h2>
+<p class="file">resources/views/layouts/app.blade.php</p>
+<p>
+    Layout induk yang dipakai hampir semua halaman melalui <code>@extends('layouts.app')</code>.
+    Halaman anak hanya mengisi <code>@section('title')</code> dan <code>@section('content')</code>.
+    Layout ini bertanggung jawab atas kerangka visual dan navigasi.
+</p>
+<h3>Bagian-bagian layout</h3>
+<table>
+    <thead><tr><th style="width:22%">Bagian</th><th>Isi dan fungsi</th></tr></thead>
+    <tbody>
+        <tr><td><code>&lt;head&gt;</code></td><td>Memuat Tailwind CDN, konfigurasi warna <code>brand</code>, Alpine.js (defer), Font Awesome, dan style <code>[x-cloak]</code> agar elemen Alpine tidak berkedip sebelum dimuat.</td></tr>
+        <tr><td>Header</td><td>Logo SIMPEL + nama sistem. Di kanan ada dropdown <b>Mode</b> (hanya jika user punya penugasan), lalu dropdown profil (Alpine <code>x-data="{ open: false }"</code>) berisi nama, username, badge role, dan tombol logout (form POST + <code>@csrf</code>).</td></tr>
+        <tr><td>Dropdown Mode</td><td>Menampilkan label mode aktif dari <code>$activeModeLabel</code>. Isinya: tombol form <code>mode.normal</code> untuk kembali ke <code>Normal (role_label)</code>, lalu satu form <code>mode.activate</code> per penugasan aktif. Data <code>$availableAssignments</code> dibagikan middleware <code>ResolveActiveAssignment</code>.</td></tr>
+        <tr><td>Sidebar</td><td>Menu utama dan menu kondisional berbasis Gate. Disembunyikan di layar kecil (<code>hidden lg:flex</code>). Item aktif ditandai dengan <code>request()-&gt;routeIs(...)</code>.</td></tr>
+        <tr><td>Menu utama</td><td>Dashboard/Beranda, Kejuruan (kondisional), SKKNI &amp; Kompetensi.</td></tr>
+        <tr><td>Menu mode</td><td>Bagian khusus saat <code>$activeAssignment</code> tidak null: judul "Mode: {label}" dan tautan yang dijaga <code>@can('create-pelatihan')</code>, <code>@can('tunjuk-pj')</code>, <code>@can('kelola-pelatihan')</code>, <code>@can('grade-siswa')</code>.</td></tr>
+        <tr><td>Menu role utama</td><td>Bagian instruktur tanpa mode aktif menampilkan <code>canCreatePelatihan()</code>, <code>@can('kelola-pelatihan')</code>, dan <code>@can('grade-siswa')</code>. <b>Tidak ada lagi menu "Input SKKNI" untuk instruktur.</b></td></tr>
+        <tr><td>Menu Super Admin</td><td>Bagian berwarna ungu berisi "Kelola Akun User", hanya jika <code>isSuperAdmin()</code>.</td></tr>
+        <tr><td>Kartu status sesi</td><td>Kotak kecil di bawah sidebar: "Status Sesi Aktif" + deskripsi sistem.</td></tr>
+        <tr><td>Notifikasi</td><td>Menampilkan <code>session('success')</code> dan <code>session('error')</code> beserta seluruh <code>$errors</code> validasi. Pesan logout memakai <code>info</code> dan ditampilkan di halaman login.</td></tr>
+        <tr><td><code>@yield('content')</code></td><td>Tempat isi halaman anak disisipkan.</td></tr>
+        <tr><td>Footer</td><td>Copyright tahun berjalan + keterangan versi Laravel/PHP.</td></tr>
+    </tbody>
+</table>
+<h3>Logika menu yang perlu dipahami</h3>
+<pre><code>{{-- Dropdown Mode hanya ada bila pengguna memiliki penugasan aktif --}}
+@if(($availableAssignments ?? collect())-&gt;isNotEmpty())
+    &lt;form action="{{ route('mode.normal') }}" method="POST"&gt;...&lt;/form&gt;
+    @foreach($availableAssignments as $assignment)
+        &lt;form action="{{ route('mode.activate') }}" method="POST"&gt;...&lt;/form&gt;
+    @endforeach
+@endif
+
+{{-- Badge amber muncul saat mode sub role sedang aktif --}}
+@if($activeAssignment ?? null)
+    Mode: {{ $activeAssignment-&gt;label() }}
+@endif
+
+{{-- Label dashboard berubah untuk keluarga instruktur --}}
+{{ $currentUser-&gt;isInstruktur() ? 'Beranda' : 'Dashboard' }}</code></pre>
+<div class="note">
+    <b>Tombol mengikuti Gate, bukan <code>active_mode</code>.</b> Sidebar memakai
+    <code>@can('...')</code> dan helper <code>canCreatePelatihan()</code> yang meneruskan ke
+    <code>AccessResolver</code>. <code>active_mode</code> hanya dipakai untuk label tampilan dan
+    pengecekan tampilan lama; mengganti mode tidak pernah menjadi satu-satunya syarat izin.
+</div>
+<div class="note">
+    <b>Kenapa memakai <code>routeIs()</code>?</b> Untuk menandai menu aktif. Contoh
+    <code>request()-&gt;routeIs('skknis.*')</code> cocok untuk <code>skknis.index</code>,
+    <code>skknis.show</code>, dan seterusnya karena memakai wildcard.
+</div>
+
+<h2>3.2 Halaman Login &mdash; auth/login.blade.php</h2>
+<p class="file">resources/views/auth/login.blade.php</p>
+<p>
+    Halaman mandiri (tidak memakai layout) dengan latar gradasi gelap dan kartu putih dua kolom.
+    Kolom kiri adalah branding SIMPEL; kolom kanan berisi form login. Sesuai permintaan terakhir,
+    <b>tidak ada daftar fitur di kiri bawah dan tidak ada login cepat akun demo</b>.
+</p>
+<table>
+    <thead><tr><th style="width:26%">Elemen</th><th>Fungsi</th></tr></thead>
+    <tbody>
+        <tr><td>Panel branding</td><td>Ikon wisuda, judul SIMPEL, subjudul "Sistem Manajemen Pelatihan", dan deskripsi singkat. Hanya tampil di layar besar (<code>hidden lg:flex</code>).</td></tr>
+        <tr><td>Judul form</td><td>"Selamat Datang" + "Masuk untuk mengakses akun Anda."</td></tr>
+        <tr><td>Pesan sesi</td><td>Menampilkan <code>session('info')</code> (mis. berhasil logout) dan <code>session('error')</code> (mis. akun dinonaktifkan).</td></tr>
+        <tr><td>Input username</td><td><code>name="username"</code>, wajib, <code>value="{{ old('username') }}"</code>, bertipe <code>text</code> dan <code>autofocus</code>. Nilainya sama persis dengan Nama Lengkap akun.</td></tr>
+        <tr><td>Input password</td><td><code>name="password"</code>, wajib, ikon kunci.</td></tr>
+        <tr><td>Ingat saya</td><td>Checkbox <code>name="remember"</code>; nilainya dibaca controller dengan <code>$request-&gt;boolean('remember')</code>.</td></tr>
+        <tr><td>Tombol masuk</td><td>Submit POST ke route <code>login</code>. Form memuat <code>@csrf</code>.</td></tr>
+        <tr><td>Error validasi</td><td>Menampilkan <code>@error('username')</code> dan <code>@error('password')</code>. <b>Tidak ada input email dan tidak ada tautan lupa password.</b></td></tr>
+    </tbody>
+</table>
+<pre><code>&lt;form method="POST" action="{{ route('login') }}"&gt;
+    @csrf
+    &lt;input type="text" name="username" value="{{ old('username') }}" required autofocus&gt;
+    &lt;input type="password" name="password" required&gt;
+    &lt;input type="checkbox" name="remember"&gt;
+    &lt;button type="submit"&gt;Masuk Sekarang&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+<div class="warn">
+    <b>Kredensial final:</b> <code>Auth::attempt(array_merge($credentials, ['status_aktif' =&gt; true]), $remember)</code>.
+    Pesan gagalnya: <code>Kombinasi username dan kata sandi tidak cocok.</code> dan controller memakai
+    <code>onlyInput('username')</code> saat redirect.
+</div>
+
+<h2>3.3 Dashboard Super Admin &amp; Manajemen &mdash; dashboard/index.blade.php</h2>
+<p class="file">resources/views/dashboard/index.blade.php</p>
+<p>
+    Dashboard statistik untuk pengguna non-instruktur. Semua pengguna melihat ringkasan yang sama;
+    hanya <b>Super Admin</b> yang mendapat tambahan panel "Distribusi Pengguna" berbasis Chart.js.
+</p>
+<h3>Struktur halaman</h3>
+<table>
+    <thead><tr><th style="width:24%">Bagian</th><th>Isi</th></tr></thead>
+    <tbody>
+        <tr><td>Banner sambutan</td><td>Latar biru tua. Menampilkan badge <code>role_label</code>, nama, dan tombol aksi cepat: <code>Buat Pelatihan Baru</code> (jika <code>canCreatePelatihan()</code>), <code>Lihat Kejuruan</code>, dan <code>Lihat SKKNI</code>.</td></tr>
+        <tr><td>Ringkasan ringkas</td><td>Tiga kartu: Jumlah Kejuruan, Jumlah SKKNI, dan Jumlah Pengguna. Dua kartu pertama adalah tautan.</td></tr>
+        <tr><td>Distribusi Pengguna (Super Admin)</td><td>Canvas <code>#userDistributionChart</code> + daftar label, persentase, dan jumlah per grup <code>role|kejuruan</code>. Data <code>$userDistribution</code> disiapkan <code>DashboardController</code>; tidak ada lagi pengelompokan <code>sub_role</code>.</td></tr>
+        <tr><td>Daftar Kejuruan</td><td>Kode, jumlah pelatihan, nama (tautan ke pelatihan per kejuruan), dan nama ketua dari <code>id_ketua_kejuruan</code>.</td></tr>
+        <tr><td>Daftar SKKNI</td><td>Judul (<code>tentang</code>), nomor, tahun, badge status, kejuruan, dan nama pembuat. Status <code>draft</code> tetap dikenal sebagai pilihan edit, tetapi data baru dari seeder berstatus <code>disetujui</code>.</td></tr>
+    </tbody>
+</table>
+<h3>Chart.js</h3>
+<pre><code>const chartData = JSON.parse(canvas.dataset.chart);
+
+new Chart(canvas, {
+    type: 'doughnut',
+    data: {
+        labels: chartData.labels,
+        datasets: [{
+            data: chartData.counts,
+            backgroundColor: chartData.colors,
+            borderColor: '#ffffff',
+            borderWidth: 2,
+            hoverOffset: 6,
+        }],
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '58%' }
+});</code></pre>
+<div class="note">
+    <b>Pola aman:</b> data PHP dikirim lewat atribut <code>data-chart="{{ json_encode($chartData) }}"</code>,
+    lalu dibaca dengan <code>JSON.parse(canvas.dataset.chart)</code>. Ini menghindari penyisipan string PHP
+    langsung ke dalam blok JavaScript.
+</div>
+
+<h2>3.4 Beranda Instruktur &mdash; dashboard/instruktur.blade.php</h2>
+<p class="file">resources/views/dashboard/instruktur.blade.php</p>
+<p>
+    Beranda untuk seluruh keluarga instruktur (Instruktur, Ketua, PJ, TIM). Tampilannya lebih personal
+    dan ringkas, dengan gradasi hijau-biru tua.
+</p>
+<table>
+    <thead><tr><th style="width:24%">Bagian</th><th>Isi</th></tr></thead>
+    <tbody>
+        <tr><td>Kartu sambutan</td><td>Badge role berdenyut, "Selamat Datang, {nama}!", deskripsi pusat kendali kompetensi, dan inisial nama.</td></tr>
+        <tr><td>Tab pintasan</td><td>Anchor ke <code>#skkni-aktif</code> dan <code>#pelatihan-berjalan</code> (scroll halus dalam satu halaman).</td></tr>
+        <tr><td>Ringkasan</td><td>Tiga angka: SKKNI terverifikasi, pelatihan aktif, total peserta.</td></tr>
+        <tr><td>Aksi utama</td><td>Kartu tautan: Tambah Pelatihan (jika <code>canCreatePelatihan()</code>, jika tidak maka Lihat Pelatihan) dan Buka Menu SKKNI. <b>Tidak ada lagi kartu "Tambah SKKNI" untuk instruktur.</b></td></tr>
+        <tr><td>Layanan instruktur</td><td>Dua SKKNI terverifikasi terbaru; setiap kartu menampilkan nomor, judul, deskripsi, kejuruan, tahun.</td></tr>
+        <tr><td>Pelatihan berjalan</td><td>Tiga pelatihan aktif; menampilkan jumlah peserta dan maksimal tiga modul kurikulum beserta total jam.</td></tr>
+    </tbody>
+</table>
+<div class="note">
+    <b>Perbedaan dengan dashboard admin:</b> instruktur tidak melihat statistik global seperti total user
+    atau komposisi role. Fokusnya adalah SKKNI dan pelatihan yang sedang berjalan. Untuk memberi nilai,
+    instruktur membuka workspace pelatihan; tombol "Beri Nilai Siswa" muncul lewat Gate
+    <code>grade-siswa</code>. Tombol "Daftarkan Siswa" muncul lewat Gate <code>kelola-siswa</code>, yang
+    <u>tidak</u> otomatis dimiliki role <code>Instruktur</code>.
+</div>
+
+<h2>3.5 Halaman Kejuruan &mdash; kejuruans/index.blade.php</h2>
+<p class="file">resources/views/kejuruans/index.blade.php</p>
+<p>
+    Menampilkan kejuruan dalam bentuk kartu (grid 1/2/3 kolom). Halaman ini memakai Alpine.js untuk
+    dua modal: tambah dan edit. Tombol tulis hanya muncul untuk Super Admin.
+</p>
+<table>
+    <thead><tr><th style="width:24%">Bagian</th><th>Isi dan aksi</th></tr></thead>
+    <tbody>
+        <tr><td>Header</td><td>Badge "Bidang Kejuruan", penanda akses Super Admin, judul, deskripsi, dan tombol "Tambah Kejuruan Baru".</td></tr>
+        <tr><td>Pencarian</td><td>Form GET <code>search</code> ke <code>kejuruans.index</code>; tombol Cari dan Reset.</td></tr>
+        <tr><td>Kartu kejuruan</td><td>Kode, nama, deskripsi, ketua (nama + email atau "Belum ditunjuk"), jumlah pelatihan dan SKKNI.</td></tr>
+        <tr><td>Aksi kartu</td><td>Tombol pensil membuka modal edit dengan data <code>json_encode($k)</code>; tombol tempat sampah mengirim DELETE dengan konfirmasi.</td></tr>
+        <tr><td>Modal tambah</td><td>Form POST: kode, nama, pilihan ketua dari <code>$instructors</code>, deskripsi.</td></tr>
+        <tr><td>Modal edit</td><td>Form PUT dinamis: <code>:action="'{{ url('/kejuruans') }}/' + selectedKejuruan.id"</code>, nilai input diikat dengan <code>x-model</code>/<code>:value</code>.</td></tr>
+    </tbody>
+</table>
+<pre><code>&lt;div x-data="{ addModal: false, editModal: false, selectedKejuruan: null }"&gt;
+    &lt;button @click="selectedKejuruan = {{ json_encode($k) }}; editModal = true"&gt;Edit&lt;/button&gt;
+    &lt;div x-show="editModal" x-cloak&gt; ... &lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<div class="note">
+    <b>Pola modal Alpine:</b> satu objek <code>x-data</code> menampung status buka/tutup dan data yang
+    dipilih. <code>x-show</code> menyembunyikan elemen, <code>x-cloak</code> mencegah kedipan sebelum
+    Alpine siap, dan <code>@click.away</code> menutup modal saat area luar diklik.
+</div>

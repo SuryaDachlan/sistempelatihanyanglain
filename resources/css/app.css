@@ -4,6 +4,267 @@
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+:root {
+    --bg-page: #F6F8FB;
+    --bg-surface: #FFFFFF;
+    --border-subtle: #E2E8F0;
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --accent-primary: #3192D3;
+    --accent-hover: #257AB5;
+    --accent-tint: #EFF7FC;
+}
+
+html,
+body {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+    font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.tabular-nums,
+table td,
+table th,
+code {
+    font-variant-numeric: tabular-nums;
+}
+
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea,
+button,
+a {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+input:not([type='checkbox']):not([type='radio']):focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(49, 146, 211, 0.15);
+}
+
+input:not([type='checkbox']):not([type='radio']):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    border-color: var(--accent-primary);
+}
+
+@keyframes modalPanelEnter {
+    from {
+        opacity: 0;
+        transform: scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.simpel-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background-color: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.simpel-modal-panel {
+    background-color: #FFFFFF;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 16px;
+    box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
+    max-height: 90vh;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    animation: modalPanelEnter 150ms ease-out;
+}
+
+.simpel-modal-header {
+    padding: 16px 24px;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+    background-color: rgba(248, 250, 252, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-shrink: 0;
+}
+
+.simpel-modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #0F172A;
+    line-height: 1.35;
+}
+
+.simpel-modal-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: #64748B;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.simpel-modal-close:hover {
+    background-color: #F1F5F9;
+    color: #0F172A;
+}
+
+.simpel-modal-body {
+    padding: 20px 24px;
+    overflow-y: auto;
+    flex: 1 1 auto;
+}
+
+.simpel-modal-footer {
+    background-color: #F8FAFC;
+    border-top: 1px solid #E2E8F0;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.simpel-form-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 6px;
+}
+
+.simpel-form-control {
+    width: 100%;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    background-color: #FFFFFF;
+    color: #0F172A;
+    font-size: 13px;
+}
+
+.simpel-form-control::placeholder {
+    color: #94A3B8;
+}
+
+.simpel-form-control:focus {
+    outline: none;
+    border-color: #3192D3;
+    box-shadow: 0 0 0 3px rgba(49, 146, 211, 0.15);
+}
+
+.simpel-form-textarea {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    background-color: #FFFFFF;
+    color: #0F172A;
+    font-size: 13px;
+    resize: vertical;
+}
+
+.simpel-form-textarea::placeholder {
+    color: #94A3B8;
+}
+
+.simpel-form-textarea:focus {
+    outline: none;
+    border-color: #3192D3;
+    box-shadow: 0 0 0 3px rgba(49, 146, 211, 0.15);
+}
+
+.simpel-btn-cancel {
+    height: 38px;
+    padding: 0 16px;
+    background-color: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.simpel-btn-cancel:hover {
+    background-color: #F1F5F9;
+}
+
+.simpel-btn-primary {
+    height: 38px;
+    padding: 0 16px;
+    background-color: #3192D3;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.simpel-btn-primary:hover {
+    background-color: #257AB5;
+}
+
+.simpel-btn-danger {
+    height: 38px;
+    padding: 0 16px;
+    background-color: #DC2626;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.simpel-btn-danger:hover {
+    background-color: #B91C1C;
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
 }

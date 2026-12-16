@@ -1,0 +1,391 @@
+<h2>2.6 Migrasi Database</h2>
+<p>
+    Migrasi adalah "resep" pembentuk tabel. Urutan nama berkas menentukan urutan eksekusi, sehingga
+    tabel induk harus dibuat sebelum tabel anak. Proyek ini memiliki <b>20 berkas migrasi</b>:
+    3 migrasi bawaan Laravel dan 17 migrasi domain (11 migrasi awal, 2 migrasi penyelarasan skema,
+    penghapusan <code>users.sub_role</code>, serta pembuatan <code>penugasan</code> dan
+    <code>audit_logs</code>).
+</p>
+
+<h3>Migrasi bawaan (3 berkas)</h3>
+<table>
+    <thead><tr><th style="width:34%">Berkas</th><th>Tabel yang dibuat</th></tr></thead>
+    <tbody>
+        <tr>
+            <td><code>0001_01_01_000000_create_users_table.php</code></td>
+            <td>
+                <b>users</b>: id_user, nama_lengkap, username (unik), password, role, status_aktif, email
+                (nullable, unik), kejuruan_id, nip, telepon, email_verified_at, remember_token, timestamps.<br>
+                <b>password_reset_tokens</b>: email (primary), token, created_at.<br>
+                <b>sessions</b>: id (primary), user_id, ip_address, user_agent, payload, last_activity.
+            </td>
+        </tr>
+        <tr>
+            <td><code>0001_01_01_000001_create_cache_table.php</code></td>
+            <td><b>cache</b>: key (primary), value, expiration. <b>cache_locks</b>: key, owner, expiration.</td>
+        </tr>
+        <tr>
+            <td><code>0001_01_01_000002_create_jobs_table.php</code></td>
+            <td><b>jobs</b>, <b>job_batches</b>, <b>failed_jobs</b> untuk antrean pekerjaan (saat ini queue memakai <code>sync</code>).</td>
+        </tr>
+    </tbody>
+</table>
+
+<h3>Migrasi domain (17 berkas)</h3>
+<div class="note">
+    <b>Baca sebagai riwayat, bukan skema akhir.</b> Migrasi <code>000001</code>&ndash;<code>000011</code>
+    adalah bentuk awal. Migrasi <code>2026_11_13</code> menyalin semua tabel ke skema referensi
+    (nama kolom berprefix <code>id_</code>), <code>2026_11_14</code> menyelaraskan lagi dengan ERD,
+    <code>2026_11_20</code> menghapus <code>users.sub_role</code>, dan <code>2026_11_29</code> membuat
+    tabel <code>penugasan</code> serta <code>audit_logs</code>. Ringkasan skema akhir ada di bawah.
+</div>
+
+<h4>000001 &mdash; create_kejuruans_table</h4>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>id_kejuruan</code></td><td>int, auto increment, primary (alias lama <code>id</code>)</td><td>Kunci utama.</td></tr>
+        <tr><td><code>kode_kejuruan</code></td><td>string(30), unique</td><td>Kode singkat bidang, mis. TIK-01.</td></tr>
+        <tr><td><code>nama_kejuruan</code></td><td>string</td><td>Nama bidang kejuruan.</td></tr>
+        <tr><td><code>deskripsi</code></td><td>text, nullable</td><td>Penjelasan ruang lingkup.</td></tr>
+        <tr><td><code>id_ketua_kejuruan</code></td><td>FK users, nullable, nullOnDelete (alias <code>ketua_id</code>)</td><td>Akun yang ditunjuk sebagai ketua kejuruan.</td></tr>
+        <tr><td><code>timestamps</code></td><td>created_at, updated_at</td><td>Waktu dibuat/diubah.</td></tr>
+    </tbody>
+</table>
+
+<h4>000002 &mdash; add_profile_fields_to_users_table</h4>
+<p>
+    Migrasi awal ini menambahkan profil, <code>role</code>, <code>sub_role</code>, dan
+    <code>is_active</code>. Setelah penyelarasan skema, kolom yang <b>masih ada</b> adalah:
+</p>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>role</code></td><td>enum('Super Admin','Manajemen','Ketua Kejuruan','Penanggung Jawab','Instruktur'), default <code>Instruktur</code></td><td>Role utama. Nilai memakai huruf kapital.</td></tr>
+        <tr><td><code>kejuruan_id</code></td><td>FK kejuruan, nullable, nullOnDelete</td><td>Bidang asal pengguna.</td></tr>
+        <tr><td><code>nip</code></td><td>string(50), nullable</td><td>Nomor induk pegawai.</td></tr>
+        <tr><td><code>telepon</code></td><td>string(30), nullable</td><td>Nomor telepon.</td></tr>
+        <tr><td><code>status_aktif</code> (alias <code>is_active</code>)</td><td>boolean, default true</td><td>Status akun; false membuat login ditolak.</td></tr>
+    </tbody>
+</table>
+<div class="warn">
+    <b><code>sub_role</code> tidak lagi ada di <code>users</code>.</b> Kolom lama dihapus oleh
+    <code>2026_11_20_125216_remove_sub_role_from_users_table.php</code>. Nilai sub role kini hidup
+    di tabel <code>penugasan</code>; <code>User::$appends['sub_role_label']</code> hanya label tampilan.
+</div>
+
+<h4>000003 &mdash; create_skknis_table</h4>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>kejuruan_id</code></td><td>FK kejuruans, cascadeOnDelete</td><td>Kejuruan pemilik SKKNI.</td></tr>
+        <tr><td><code>nomor_skkni</code></td><td>string(100)</td><td>Nomor penetapan.</td></tr>
+        <tr><td><code>judul</code></td><td>string</td><td>Judul/skema SKKNI.</td></tr>
+        <tr><td><code>tahun</code></td><td>smallInteger</td><td>Tahun penetapan.</td></tr>
+        <tr><td><code>deskripsi</code></td><td>text, nullable</td><td>Ruang lingkup.</td></tr>
+        <tr><td><code>status</code></td><td>string(20), default <code>draft</code></td><td>draft / disetujui / ditolak.</td></tr>
+        <tr><td><code>created_by</code></td><td>FK users, nullable, nullOnDelete</td><td>Penginput.</td></tr>
+        <tr><td><code>approved_by</code></td><td>FK users, nullable, nullOnDelete</td><td>Penyetuju (Super Admin).</td></tr>
+    </tbody>
+</table>
+
+<h4>000004 &mdash; create_unit_kompetensis_table</h4>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>skkni_id</code></td><td>FK skknis, cascadeOnDelete</td><td>Induk SKKNI.</td></tr>
+        <tr><td><code>kode_unit</code></td><td>string(50)</td><td>Kode unit, mis. J.620100.001.01.</td></tr>
+        <tr><td><code>judul_unit</code></td><td>string</td><td>Nama unit kompetensi.</td></tr>
+        <tr><td><code>jenis_standar</code></td><td>string(50)</td><td>SKKNI / SKK Khusus / Internasional.</td></tr>
+        <tr><td><code>deskripsi</code></td><td>text, nullable</td><td>Elemen/kriteria unjuk kerja.</td></tr>
+    </tbody>
+</table>
+
+<h4>000005 &mdash; create_pelatihans_table</h4>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>kejuruan_id</code></td><td>FK kejuruans, cascadeOnDelete</td><td>Bidang pelatihan.</td></tr>
+        <tr><td><code>skkni_id</code></td><td>FK skknis, nullable, nullOnDelete</td><td>Rujukan standar (boleh menyusul).</td></tr>
+        <tr><td><code>kode_pelatihan</code></td><td>string(50), unique</td><td>Identitas unik program.</td></tr>
+        <tr><td><code>nama_pelatihan</code></td><td>string</td><td>Nama program.</td></tr>
+        <tr><td><code>deskripsi</code></td><td>text, nullable</td><td>Tujuan dan sasaran.</td></tr>
+        <tr><td><code>tanggal_mulai</code>, <code>tanggal_selesai</code></td><td>date</td><td>Periode pelaksanaan.</td></tr>
+        <tr><td><code>status</code></td><td>string(20), default <code>draft</code></td><td>draft / berjalan / selesai / dibatalkan.</td></tr>
+        <tr><td><code>penanggung_jawab_id</code></td><td>FK users, nullable, nullOnDelete</td><td>PJ yang ditunjuk Ketua.</td></tr>
+        <tr><td><code>created_by</code></td><td>FK users, nullable, nullOnDelete</td><td>Pembuat (Ketua Kejuruan).</td></tr>
+    </tbody>
+</table>
+
+<h4>000006 &mdash; create_pelatihan_tims_table</h4>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>pelatihan_id</code></td><td>FK pelatihans, cascadeOnDelete</td><td>Pelatihan induk.</td></tr>
+        <tr><td><code>user_id</code></td><td>FK users, cascadeOnDelete</td><td>Anggota TIM.</td></tr>
+        <tr><td><code>peran</code></td><td>string(100)</td><td>Peran dalam TIM, mis. Koordinator Kurikulum.</td></tr>
+        <tr><td>unique</td><td><code>(pelatihan_id, user_id)</code></td><td>Mencegah satu user masuk dua kali.</td></tr>
+    </tbody>
+</table>
+
+<h4>000007 &mdash; create_kurikulums_table</h4>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>pelatihan_id</code></td><td>FK pelatihans, cascadeOnDelete</td><td>Pelatihan induk.</td></tr>
+        <tr><td><code>unit_kompetensi_id</code></td><td>FK unit_kompetensis, nullable, nullOnDelete</td><td>Unit yang menjadi acuan materi.</td></tr>
+        <tr><td><code>kode_materi</code></td><td>string(50)</td><td>Kode materi, mis. MAT-01.</td></tr>
+        <tr><td><code>nama_materi</code></td><td>string</td><td>Nama materi.</td></tr>
+        <tr><td><code>teori_jam</code>, <code>praktek_jam</code>, <code>total_jam</code></td><td>unsignedSmallInteger, default 0</td><td>Alokasi jam; total dihitung controller.</td></tr>
+        <tr><td><code>pokok_bahasan</code></td><td>text, nullable</td><td>Ringkasan isi materi.</td></tr>
+        <tr><td><code>created_by</code></td><td>FK users, nullable, nullOnDelete</td><td>Penyusun materi (TIM).</td></tr>
+    </tbody>
+</table>
+
+<h4>000008 &mdash; create_jadwal_pelajarans_table</h4>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>pelatihan_id</code></td><td>FK pelatihans, cascadeOnDelete</td><td>Pelatihan induk.</td></tr>
+        <tr><td><code>kurikulum_id</code></td><td>FK kurikulums, nullable, nullOnDelete</td><td>Materi yang diajarkan.</td></tr>
+        <tr><td><code>instruktur_id</code></td><td>FK users, nullable, nullOnDelete</td><td>Pengajar sesi.</td></tr>
+        <tr><td><code>tanggal</code></td><td>date</td><td>Tanggal sesi.</td></tr>
+        <tr><td><code>jam_mulai</code>, <code>jam_selesai</code></td><td>time</td><td>Waktu sesi.</td></tr>
+        <tr><td><code>ruangan</code></td><td>string</td><td>Lokasi.</td></tr>
+        <tr><td><code>topik</code></td><td>string</td><td>Topik pertemuan.</td></tr>
+        <tr><td><code>metode</code></td><td>string(100)</td><td>Teori, praktik, diskusi, dsb.</td></tr>
+    </tbody>
+</table>
+
+<h4>000009 &mdash; create_barang_pelatihans_table</h4>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>pelatihan_id</code></td><td>FK pelatihans, cascadeOnDelete</td><td>Pelatihan induk.</td></tr>
+        <tr><td><code>nama_barang</code></td><td>string</td><td>Nama barang.</td></tr>
+        <tr><td><code>kategori</code></td><td>string(30)</td><td>alat / bahan_habis_pakai / atk / sarana.</td></tr>
+        <tr><td><code>jumlah</code></td><td>unsignedInteger, default 1</td><td>Banyaknya.</td></tr>
+        <tr><td><code>satuan</code></td><td>string(50)</td><td>unit, pcs, set, dsb.</td></tr>
+        <tr><td><code>spesifikasi</code></td><td>text, nullable</td><td>Detail teknis.</td></tr>
+        <tr><td><code>status</code></td><td>string(20), default <code>diajukan</code></td><td>diajukan / disetujui / tersedia.</td></tr>
+        <tr><td><code>keterangan</code></td><td>text, nullable</td><td>Catatan tambahan.</td></tr>
+    </tbody>
+</table>
+
+<h4>000010 &mdash; create_siswas_table</h4>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>pelatihan_id</code></td><td>FK pelatihans, cascadeOnDelete</td><td>Pelatihan yang diikuti.</td></tr>
+        <tr><td><code>nomor_induk</code></td><td>string(50), unique</td><td>Identitas unik peserta.</td></tr>
+        <tr><td><code>nama</code></td><td>string</td><td>Nama peserta.</td></tr>
+        <tr><td><code>email</code>, <code>telepon</code>, <code>instansi_asal</code></td><td>nullable</td><td>Data kontak dan asal instansi.</td></tr>
+    </tbody>
+</table>
+
+<h4>000011 &mdash; create_penilaians_table</h4>
+<table>
+    <thead><tr><th style="width:26%">Kolom</th><th style="width:26%">Tipe / aturan</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>siswa_id</code></td><td>FK siswas, cascadeOnDelete</td><td>Peserta yang dinilai.</td></tr>
+        <tr><td><code>kurikulum_id</code></td><td>FK kurikulums, cascadeOnDelete</td><td>Materi yang dinilai.</td></tr>
+        <tr><td><code>instruktur_id</code></td><td>FK users, nullable, nullOnDelete</td><td>Penilai.</td></tr>
+        <tr><td><code>nilai_teori</code>, <code>nilai_praktek</code>, <code>nilai_sikap</code>, <code>nilai_akhir</code></td><td>decimal(5,2), default 0</td><td>Nilai 0&ndash;100 dan hasil akhir.</td></tr>
+        <tr><td><code>predikat</code></td><td>string(30), nullable</td><td>Kompeten / Belum Kompeten.</td></tr>
+        <tr><td><code>catatan</code></td><td>text, nullable</td><td>Umpan balik instruktur.</td></tr>
+        <tr><td>unique</td><td><code>(siswa_id, kurikulum_id)</code></td><td>Satu nilai per siswa per materi.</td></tr>
+    </tbody>
+</table>
+
+<h3>Ringkasan skema akhir setelah migrasi lanjutan</h3>
+<p>
+    Tabel domain lain mempertahankan nama kolom referensi seperti <code>id_kejuruan</code>,
+    <code>id_skkni</code>, <code>id_pelatihan</code>, <code>id_uk</code>, <code>id_siswa</code>, dan
+    <code>id_kurikulum</code>. Tiga tabel berikut paling sering disebut dalam dokumentasi ini.
+</p>
+<table>
+    <thead><tr><th style="width:22%">Tabel</th><th>Kolom penting</th></tr></thead>
+    <tbody>
+        <tr>
+            <td><code>users</code></td>
+            <td><code>id_user</code> (PK), <code>nama_lengkap</code>, <code>username</code> (unik, dipakai login),
+                <code>password</code>, <code>role</code> (enum huruf kapital), <code>status_aktif</code>,
+                <code>email</code> (nullable, unik), <code>kejuruan_id</code>, <code>nip</code>,
+                <code>telepon</code>, <code>email_verified_at</code>, <code>remember_token</code>,
+                <code>created_at</code>, <code>updated_at</code>. <b>Tanpa <code>sub_role</code>.</b></td>
+        </tr>
+        <tr>
+            <td><code>penugasan</code></td>
+            <td><code>id</code> (PK), <code>user_id</code> (FK users), <code>sub_role</code>
+                (enum <code>pj</code>/<code>ketua_kejuruan</code>/<code>tim</code>),
+                <code>pelatihan_id</code> (nullable, FK pelatihan), <code>kejuruan_id</code> (nullable, FK kejuruan),
+                <code>ditunjuk_oleh</code> (FK users), <code>status</code> (enum <code>aktif</code>/<code>nonaktif</code>,
+                default <code>aktif</code>), <code>created_at</code>, <code>updated_at</code>. Unique
+                <code>(user_id, sub_role, pelatihan_id, kejuruan_id, status)</code>.</td>
+        </tr>
+        <tr>
+            <td><code>audit_logs</code></td>
+            <td><code>id</code> (PK), <code>user_id</code> (nullable, FK users, <code>nullOnDelete</code>),
+                <code>action</code> string(100), <code>subject_type</code> + <code>subject_id</code> (nullable morphs),
+                <code>context</code> JSON nullable, <code>ip</code> string(45), <code>user_agent</code> string(500),
+                <code>created_at</code> (index). Tidak ada <code>updated_at</code>.</td>
+        </tr>
+    </tbody>
+</table>
+<div class="note">
+    <b>Konteks penugasan:</b> <code>pj</code> dan <code>tim</code> memakai <code>pelatihan_id</code>;
+    <code>ketua_kejuruan</code> memakai <code>kejuruan_id</code>. Mode aktif disimpan di session
+    <code>active_assignment_id</code>, bukan di tabel <code>users</code>.
+</div>
+
+<h2>2.7 Seeder</h2>
+<p class="file">database/seeders/DatabaseSeeder.php</p>
+<p>
+    Seeder mengisi database dengan data awal yang saling terhubung, memakai <code>updateOrCreate()</code>
+    agar aman dijalankan berulang kali (tidak menimbulkan duplikasi).
+</p>
+<h3>Akun yang dibuat</h3>
+<p>
+    Kredensial login adalah <b>username</b> (sama persis dengan Nama Lengkap) dan password. Email
+    <code>@simpel.test</code> hanya dipakai sebagai kunci <code>updateOrCreate()</code>, bukan kredensial.
+</p>
+<table>
+    <thead><tr><th style="width:32%">Username (= Nama Lengkap)</th><th style="width:26%">Email</th><th>Role utama</th></tr></thead>
+    <tbody>
+        <tr><td><code>Super Admin</code></td><td><code>superadmin@simpel.test</code></td><td>Super Admin</td></tr>
+        <tr><td><code>Budi Ketua Kejuruan</code></td><td><code>ketua@simpel.test</code></td><td>Ketua Kejuruan</td></tr>
+        <tr><td><code>Sari Penanggung Jawab</code></td><td><code>pj@simpel.test</code></td><td>Penanggung Jawab</td></tr>
+        <tr><td><code>Andi Pengelola Pelatihan</code></td><td><code>tim@simpel.test</code></td><td>Instruktur</td></tr>
+        <tr><td><code>Rina Instruktur</code></td><td><code>instruktur@simpel.test</code></td><td>Instruktur</td></tr>
+        <tr><td><code>Dewi Manajemen</code></td><td><code>manajemen@simpel.test</code></td><td>Manajemen</td></tr>
+        <tr><td><code>Hendra Wijaya</code></td><td><code>kepalaupt@simpel.test</code></td><td>Manajemen (Kepala UPT)</td></tr>
+        <tr><td><code>Gita Prameswari</code></td><td><code>kepalakasi@simpel.test</code></td><td>Manajemen (Kepala KASI)</td></tr>
+    </tbody>
+</table>
+<p class="small muted">Semua akun memakai password <code>password</code> dan <code>status_aktif = true</code>.</p>
+
+<h3>Penugasan yang dibuat</h3>
+<table>
+    <thead><tr><th style="width:26%">User</th><th style="width:22%">Sub role</th><th>Konteks</th></tr></thead>
+    <tbody>
+        <tr><td>Budi Ketua Kejuruan</td><td><code>ketua_kejuruan</code></td><td><code>kejuruan_id</code> TIK-01</td></tr>
+        <tr><td>Sari Penanggung Jawab</td><td><code>pj</code></td><td><code>pelatihan_id</code> PLT-2026-001</td></tr>
+        <tr><td>Andi Pengelola Pelatihan</td><td><code>tim</code></td><td><code>pelatihan_id</code> PLT-2026-001</td></tr>
+    </tbody>
+</table>
+<p class="small muted">Semua penugasan berstatus <code>aktif</code> dan <code>ditunjuk_oleh</code> Budi. Pilih salah satu lewat dropdown <b>Mode</b>.</p>
+
+<h3>Rantai data contoh</h3>
+<ol>
+    <li>Kejuruan <b>TIK-01</b> &mdash; Teknologi Informasi dan Komunikasi; ketua Budi; seluruh instruktur dimasukkan ke kejuruan ini.</li>
+    <li>SKKNI <b>SKKNI-TIK-001</b> &mdash; Junior Web Developer (2024), status <code>disetujui</code>; dibuat dan disetujui Super Admin.</li>
+    <li>Dua unit kompetensi: <i>Menggunakan Struktur Data</i> dan <i>Mengimplementasikan User Interface</i>.</li>
+    <li>Pelatihan <b>PLT-2026-001</b> &mdash; Junior Web Developer Angkatan 1, status <code>berjalan</code>, PJ Sari, dibuat Budi. Hendra/Gita menjadi Kepala UPT/KASI.</li>
+    <li>Penugasan: Budi (<code>ketua_kejuruan</code>), Sari (<code>pj</code>), Andi (<code>tim</code>). Rina tetap Instruktur murni untuk <code>grade-siswa</code>.</li>
+    <li>Kurikulum <b>MAT-01</b> &mdash; Dasar Struktur Data, 4 jam teori + 8 jam praktek = 12 jam.</li>
+    <li>Jadwal praktik di Lab Komputer 1, 08.00&ndash;12.00, instruktur Rina.</li>
+    <li>Barang <b>Laptop Peserta</b> 20 unit, status <code>tersedia</code>.</li>
+    <li>Siswa <b>SISWA-001</b> &mdash; Fajar Peserta, lalu dinilai: teori 85, praktek 90, sikap 88 &rarr; akhir 88,1 &rarr; Kompeten.</li>
+</ol>
+<pre><code>// Contoh pola aman dijalankan ulang
+$superadmin = User::updateOrCreate(
+    ['email' =&gt; 'superadmin@simpel.test'],
+    [
+        'nama_lengkap' =&gt; 'Super Admin',
+        'username' =&gt; 'Super Admin',
+        'password' =&gt; 'password',
+        'role' =&gt; 'Super Admin',
+        ...
+    ]
+);</code></pre>
+
+<h2>2.8 Konfigurasi, Environment, dan Provider</h2>
+<h3>.env (nilai yang dipakai proyek)</h3>
+<table>
+    <thead><tr><th style="width:30%">Kunci</th><th style="width:34%">Nilai</th><th>Dampak</th></tr></thead>
+    <tbody>
+        <tr><td><code>APP_ENV</code></td><td><code>local</code></td><td>Mode pengembangan; pesan error ditampilkan detail.</td></tr>
+        <tr><td><code>APP_URL</code></td><td><code>http://sistemanajemenpelatihan.test</code></td><td>Alamat dasar aplikasi.</td></tr>
+        <tr><td><code>DB_CONNECTION</code></td><td><code>mysql</code></td><td>Driver database.</td></tr>
+        <tr><td><code>DB_DATABASE</code></td><td><code>sistemmanajemenpelatihan</code></td><td>Nama database aktif.</td></tr>
+        <tr><td><code>SESSION_DRIVER</code></td><td><code>file</code></td><td>Session disimpan di <code>storage/framework/sessions</code>.</td></tr>
+        <tr><td><code>CACHE_STORE</code></td><td><code>file</code></td><td>Cache disimpan di <code>storage/framework/cache</code>.</td></tr>
+        <tr><td><code>QUEUE_CONNECTION</code></td><td><code>sync</code></td><td>Job dijalankan langsung, bukan antrean latar.</td></tr>
+    </tbody>
+</table>
+<h3>config/</h3>
+<table>
+    <thead><tr><th style="width:26%">Berkas</th><th>Fungsi utama</th></tr></thead>
+    <tbody>
+        <tr><td><code>app.php</code></td><td>Nama aplikasi, environment, kunci enkripsi, timezone (UTC), locale (en), provider, middleware.</td></tr>
+        <tr><td><code>auth.php</code></td><td>Guard <code>web</code> berbasis session dengan provider <code>users</code> (model <code>App\Models\User</code>).</td></tr>
+        <tr><td><code>database.php</code></td><td>Koneksi MySQL dan konfigurasi koneksi lain.</td></tr>
+        <tr><td><code>session.php</code></td><td>Driver session (default database, di proyek ini file), masa hidup, cookie, keamanan.</td></tr>
+        <tr><td><code>cache.php</code></td><td>Store cache default dan pilihan driver.</td></tr>
+        <tr><td><code>queue.php</code></td><td>Koneksi antrean; proyek memakai <code>sync</code>.</td></tr>
+        <tr><td><code>filesystems.php</code>, <code>logging.php</code>, <code>mail.php</code>, <code>services.php</code></td><td>Penyimpanan berkas, log, email, dan kredensial layanan pihak ketiga.</td></tr>
+        <tr><td><code>access.php</code></td><td><b>Satu sumber kebenaran hak akses.</b> Berisi <code>session_key</code>, daftar ability per <code>roles</code>, daftar ability per <code>assignments</code>, dan daftar ability <code>contextual</code>.</td></tr>
+    </tbody>
+</table>
+<div class="note">
+    <b>Isi <code>config/access.php</code> (ringkas):</b><br>
+    <code>Super Admin</code> &rarr; <code>manage-users</code>, <code>manage-kejuruan</code>,
+    <code>manage-skkni</code>, <code>edit-identitas-pelatihan</code>.<br>
+    <code>Ketua Kejuruan</code> &rarr; <code>create-pelatihan</code>, <code>delete-pelatihan</code>,
+    <code>tunjuk-pj</code>, <code>kelola-penugasan</code>, dan seluruh ability operasional.<br>
+    <code>Instruktur</code> &rarr; hanya <code>grade-siswa</code>.
+    <code>Penanggung Jawab</code> dan <code>Manajemen</code> &rarr; <code>[]</code>.<br>
+    Penugasan <code>pj</code>/<code>tim</code> &rarr; <code>kelola-pelatihan</code>,
+    <code>kelola-kurikulum</code>, <code>kelola-jadwal</code>, <code>kelola-barang</code>,
+    <code>kelola-siswa</code>; <code>ketua_kejuruan</code> &rarr; ability Ketua Kejuruan.
+</div>
+<h3>app/Providers/AppServiceProvider.php</h3>
+<p>
+    <code>register()</code> mendaftarkan <code>AccessResolver</code> sebagai <b>singleton</b> agar cache
+    keputusan izin konsisten di middleware, Gate, controller, dan view. <code>boot()</code> mendefinisikan
+    14 ability ke <code>Gate</code>; setiap callback meneruskan user dan konteks (Pelatihan, Kejuruan, atau array)
+    ke <code>AccessResolver::allows()</code>.
+</p>
+<pre><code>$this-&gt;app-&gt;singleton(AccessResolver::class);
+
+foreach ($abilities as $ability) {
+    Gate::define($ability, function (User $user, mixed ...$arguments) use ($ability): bool {
+        return app(AccessResolver::class)-&gt;allows(
+            $user,
+            $ability,
+            $this-&gt;normalizeGateContext($arguments),
+        );
+    });
+}</code></pre>
+<div class="warn">
+    <b>Urutan keputusan izin:</b> akun nonaktif ditolak &rarr; role utama diperiksa &rarr; penugasan aktif
+    yang sesuai konteks diperiksa &rarr; ability <code>contextual</code> divalidasi terhadap
+    pelatihan/kejuruan. <code>active_mode</code> tidak pernah menjadi penentu.
+</div>
+
+<h2>2.9 Catatan Keamanan &amp; Validasi</h2>
+<table>
+    <thead><tr><th style="width:30%">Mekanisme</th><th>Penjelasan</th></tr></thead>
+    <tbody>
+        <tr><td>CSRF token</td><td>Setiap form memakai <code>@csrf</code>. Token diverifikasi middleware web; jika kedaluwarsa muncul error 419 yang ditangani khusus.</td></tr>
+        <tr><td>Mass assignment</td><td>Semua model memakai <code>$fillable</code>, sehingga hanya kolom yang terdaftar yang bisa diisi dari request.</td></tr>
+        <tr><td>Validasi server</td><td>Controller memakai <code>$request-&gt;validate()</code>; penugasan memakai <code>StorePenugasanRequest</code> dengan otorisasi dan validasi unik. Aturan unik mengecualikan ID saat update.</td></tr>
+        <tr><td>Otorisasi</td><td>Tiga lapis: middleware <code>role</code> untuk halaman, <code>ResolveActiveAssignment</code> untuk validasi mode, dan Gate/<code>AccessResolver</code> untuk setiap aksi. <code>config/access.php</code> adalah sumber ability-nya.</td></tr>
+        <tr><td>Password</td><td>Disimpan sebagai hash otomatis oleh cast <code>hashed</code> pada model <code>User</code>; controller tidak memanggil <code>Hash::make()</code>. Nilai asli tidak pernah ditampilkan.</td></tr>
+        <tr><td>Akun nonaktif</td><td><code>Auth::attempt()</code> menyertakan <code>status_aktif =&gt; true</code>; middleware <code>role</code> memaksa logout bila akun dinonaktifkan saat sesi berjalan.</td></tr>
+        <tr><td>Akun sendiri</td><td><code>UserController@toggleStatus</code> menolak menonaktifkan akun yang sedang login. Tidak ada fitur hapus akun.</td></tr>
+        <tr><td>SQL injection</td><td>Query memakai query builder/Eloquent dengan binding, bukan string SQL mentah dari input.</td></tr>
+        <tr><td>XSS</td><td>Blade meng-escape output dengan <code>{{ }}</code> secara default.</td></tr>
+    </tbody>
+</table>
+<div class="ok">
+    <b>Sudah terpenuhi:</b> (1) otorisasi terpusat lewat Gate/<code>AccessResolver</code> dan
+    <code>config/access.php</code>; (2) mode divalidasi ulang tiap request oleh
+    <code>ResolveActiveAssignment</code>; (3) ada Form Request untuk penugasan; (4) aksi penting
+    tercatat di <code>audit_logs</code> saat mode aktif.
+</div>
+<div class="warn">
+    <b>Masih bisa ditingkatkan:</b> (1) pasang middleware <code>readonly</code> jika Manajemen harus
+    benar-benar hanya membaca; (2) pindahkan validasi controller lain ke Form Request; (3) tambahkan
+    Policy untuk aturan per-model; (4) tambahkan rate limit pada login.
+</div>

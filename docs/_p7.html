@@ -1,0 +1,304 @@
+<h2>3.6 Halaman SKKNI</h2>
+
+<h3>3.6.1 Katalog SKKNI &mdash; skknis/index.blade.php</h3>
+<p class="file">resources/views/skknis/index.blade.php</p>
+<p>
+    Menampilkan daftar SKKNI sebagai tabel. Halaman ini memakai Alpine untuk modal tambah dan edit
+    (<code>x-data="{ addModal, editModal, selectedSkkni }"</code>). Tombol tambah dan edit hanya muncul
+    untuk <code>isSuperAdmin()</code>, sesuai Gate <code>manage-skkni</code>. Untuk pengguna lain yang
+    tersedia adalah tombol <b>Detail Unit</b>.
+</p>
+<table>
+    <thead><tr><th style="width:24%">Bagian</th><th>Isi dan aksi</th></tr></thead>
+    <tbody>
+        <tr><td>Header</td><td>Badge "Standar Nasional", keterangan "Katalog rujukan &bull; Hanya Super Admin yang berhak mengelola &amp; mengedit data SKKNI", judul, dan deskripsi. Tombol "Tambah SKKNI" hanya untuk Super Admin.</td></tr>
+        <tr><td>Filter</td><td>Form GET ke <code>skknis.index</code> berisi kotak <b>pencarian</b> judul/nomor penetapan dan pilihan <b>kejuruan</b>. Tombol Filter dan Reset.</td></tr>
+        <tr><td>Tabel SKKNI</td><td>Kolom Nomor, Tahun, Tentang, Status (badge <code>berlaku</code>/<code>tidak berlaku</code>), dan Aksi. Katalog memakai tabel, bukan kartu; nama penginput tidak lagi tampil di sini.</td></tr>
+        <tr><td>Aksi baris</td><td>"Detail Unit" untuk semua pengguna; tombol "Edit" hanya untuk Super Admin dan membuka modal edit dengan data dari <code>Illuminate\Support\Js::from()</code>.</td></tr>
+        <tr><td>Modal tambah</td><td>Form POST: nomor penetapan, tahun (default tahun berjalan), judul, kejuruan, dan deskripsi. Status awal yang tersimpan adalah <code>disetujui</code>, bukan <code>draft</code>.</td></tr>
+        <tr><td>Paginasi</td><td><code>{{ $skknis->links() }}</code> di bawah daftar, 10 data per halaman.</td></tr>
+    </tbody>
+</table>
+<pre><code>@if(auth()-&gt;user()-&gt;isSuperAdmin())
+    &lt;button @click="addModal = true"&gt;Tambah SKKNI&lt;/button&gt;
+@endif
+
+&lt;form method="GET" action="{{ route('skknis.index') }}"&gt;
+    &lt;input type="text" name="search" value="{{ request('search') }}"&gt;
+    &lt;select name="kejuruan_id"&gt;...&lt;/select&gt;
+&lt;/form&gt;</code></pre>
+<div class="warn">
+    <b>Perubahan dari dokumentasi lama:</b> instruktur tidak lagi dapat menginput SKKNI berstatus
+    <code>draft</code>, dan tidak ada alur "Super Admin menyetujui draf". Seluruh penulisan SKKNI masuk
+    dalam ability <code>manage-skkni</code> (Super Admin).
+</div>
+
+<h3>3.6.2 Detail SKKNI &mdash; skknis/show.blade.php</h3>
+<p class="file">resources/views/skknis/show.blade.php</p>
+<p>
+    Halaman detail berisi identitas SKKNI dan daftar unit kompetensi. Seluruh aksi tulis (edit SKKNI,
+    tambah/edit/hapus unit) hanya tampil untuk <code>isSuperAdmin()</code>. Memakai Alpine dengan state
+    <code>addUnitModal</code>, <code>editUnitModal</code>, dan <code>selectedUnit</code>.
+</p>
+<table>
+    <thead><tr><th style="width:24%">Bagian</th><th>Isi dan aksi</th></tr></thead>
+    <tbody>
+        <tr><td>Breadcrumb</td><td>Jalur SKKNI &rarr; nomor SKKNI, dengan tautan kembali ke katalog.</td></tr>
+        <tr><td>Identitas</td><td>Panel "Identitas SKKNI" berisi Nomor, Tahun, Tentang (<code>tentang</code>), dan badge Status (<code>berlaku</code>/<code>tidak berlaku</code>).</td></tr>
+        <tr><td>Tabel unit</td><td>Kolom kode unit, nama unit (<code>nama_uk</code>), dan aksi. Baris dapat diklik menuju halaman detail unit <code>skknis.units.show</code>. Tombol tambah/edit/hapus hanya untuk Super Admin.</td></tr>
+        <tr><td>Modal tambah unit</td><td>Form POST ke <code>skknis.units.store</code>: kode unit, judul unit, dan unggahan template Excel/CSV opsional. Template berisi Kode Unit/Judul Unit dipakai untuk mengisi otomatis; tanpa template, unit dibuat kosong dan elemen diisi kemudian.</td></tr>
+        <tr><td>Modal edit unit</td><td>Form PUT dinamis ke <code>/unit-kompetensis/{id}</code>; data unit dipilih lewat <code>json_encode()</code>.</td></tr>
+        <tr><td>Halaman detail unit</td><td><code>skknis/units/show.blade.php</code> menampilkan tabel Elemen Kompetensi dan Kriteria Unjuk Kerja (KUK), dengan tautan ke halaman <code>skknis/units/elemen.blade.php</code> untuk menambah/mengubah elemen dan kriteria lewat Alpine.</td></tr>
+    </tbody>
+</table>
+<div class="note">
+    <b>Tidak ada lagi izin tulis untuk instruktur di modul SKKNI.</b> Status <code>draft</code> masih
+    dikenal sebagai pilihan pada formulir edit, tetapi SKKNI baru selalu dibuat dengan status
+    <code>disetujui</code> oleh Super Admin. Selain itu, tidak ada tombol "Input SKKNI" di beranda
+    instruktur maupun di sidebar.
+</div>
+
+<h2>3.7 Halaman Pelatihan</h2>
+
+<h3>3.7.1 Katalog Pelatihan &mdash; pelatihans/index.blade.php</h3>
+<p class="file">resources/views/pelatihans/index.blade.php</p>
+<p>
+    Halaman daftar program pelatihan. Menampilkan badge "Workspace Terpadu Multi-Role
+    (Ketua Kejuruan, PJ, Instruktur)" dan tombol "Buat Pelatihan Baru" hanya jika
+    <code>canCreatePelatihan()</code>.
+</p>
+<table>
+    <thead><tr><th style="width:24%">Bagian</th><th>Isi dan aksi</th></tr></thead>
+    <tbody>
+        <tr><td>Header</td><td>Judul "Daftar Pelatihan Kerja &amp; Vokasi", penjelasan workspace kolaboratif, dan tombol Buat Pelatihan jika <code>canCreatePelatihan()</code>.</td></tr>
+        <tr><td>Filter</td><td>Form GET: pencarian nama/kode, kejuruan, dan status (draft/berjalan/selesai). Tombol Filter Data dan Reset.</td></tr>
+        <tr><td>Kartu pelatihan</td><td>Status berwarna, kode, kejuruan, nama/deskripsi program, rentang tanggal, serta nama Ketua Kejuruan (pembuat) dan PJ (atau "Belum Ditunjuk"). Tidak ada lagi jumlah anggota TIM pada kartu.</td></tr>
+        <tr><td>Ringkasan isi</td><td>Tiga angka kecil: Materi, Sesi, dan Siswa &mdash; berasal dari <code>withCount()</code> di controller sehingga tidak menimbulkan query berulang.</td></tr>
+        <tr><td>Aksi</td><td>Tombol "Buka Workspace" menuju <code>pelatihans.show</code>; tombol hapus hanya untuk <code>canCreatePelatihan()</code> (Ketua/penugasan ketua), dengan konfirmasi. Super Admin tidak memiliki tombol hapus.</td></tr>
+    </tbody>
+</table>
+
+<h3>3.7.2 Form Buat Pelatihan &mdash; pelatihans/create.blade.php</h3>
+<p class="file">resources/views/pelatihans/create.blade.php</p>
+<p>
+    Form satu halaman untuk Ketua Kejuruan atau penugasan <code>ketua_kejuruan</code> (Gate
+    <code>create-pelatihan</code>). Terdapat breadcrumb, badge peran "Peran Ketua Kejuruan", dan kartu
+    form. Super Admin tidak melihat tombol masuk ke halaman ini.
+</p>
+<table>
+    <thead><tr><th style="width:26%">Field</th><th>Aturan dan fungsi</th></tr></thead>
+    <tbody>
+        <tr><td><code>kejuruan_id</code></td><td>Wajib; memilih bidang pelatihan.</td></tr>
+        <tr><td><code>kode_pelatihan</code></td><td>Wajib dan unik; nilai awal otomatis <code>PLT-tahun-00xx</code>.</td></tr>
+        <tr><td><code>nama_pelatihan</code></td><td>Wajib; nama program.</td></tr>
+        <tr><td><code>tanggal_mulai</code> / <code>tanggal_selesai</code></td><td>Wajib; validasi server memastikan tanggal selesai tidak mendahului tanggal mulai.</td></tr>
+        <tr><td><code>status</code></td><td>Dua pilihan awal: <code>draft</code> (Draf Persiapan) atau <code>berjalan</code> (Langsung Berjalan). Nilai <code>selesai</code> tersedia untuk diedit di workspace.</td></tr>
+        <tr><td><code>penanggung_jawab_id</code></td><td>Opsional; panel hanya tampil jika <code>@can('tunjuk-pj')</code>. Daftar diambil dari <code>$pjUsers</code>. Jika dipilih, controller menjalankan <code>syncPjPenugasan()</code> sehingga PJ langsung mendapat penugasan aktif <code>pj</code>.</td></tr>
+        <tr><td><code>deskripsi</code></td><td>Opsional; uraian dan sasaran program.</td></tr>
+    </tbody>
+</table>
+<div class="warn">
+    <b>Tidak ada field <code>skkni_id</code> di form ini.</b> SKKNI rujukan kini diatur lewat panel
+    "Edit Identitas" di workspace, bukan saat pembuatan. Demikian pula Kepala UPT dan Kepala KASI
+    diatur setelah pelatihan dibuat.
+</div>
+
+<h3>3.7.3 Workspace Pelatihan &mdash; pelatihans/show.blade.php</h3>
+<p class="file">resources/views/pelatihans/show.blade.php</p>
+<p>
+    Berkas terbesar dalam proyek (lebih dari 1.000 baris). Ini adalah <b>satu halaman dengan lima tab</b>
+    yang dipakai bersama oleh mode normal dan mode penugasan. Tab aktif disimpan di Alpine
+    (<code>tab</code>) dan nilai awalnya berasal dari <code>$activeTab</code> (query <code>?tab=</code>).
+</p>
+
+<h4>Blok @php di awal berkas</h4>
+<pre><code>$user = auth()-&gt;user();
+$isSuperAdmin = $user-&gt;isSuperAdmin();
+$isManajemen  = $user-&gt;isManajemen();
+$activePenugasan = $activeAssignment ?? null;
+
+// Otorisasi tunggal melalui Gate/AccessResolver
+$canManagePJ        = $user-&gt;can('tunjuk-pj', $pelatihan);
+$canEditIdentitas   = $user-&gt;can('edit-identitas-pelatihan', $pelatihan);
+$canManageTimModule = $user-&gt;can('kelola-kurikulum', $pelatihan);
+$canGrade           = $user-&gt;can('grade-siswa');
+$canManagePenugasan = $user-&gt;can('kelola-penugasan', $pelatihan);</code></pre>
+<p>
+    Kelima variabel inilah yang mengatur seluruh tombol dan modal. Tidak ada lagi variabel izin yang
+    dihitung dari <code>$user-&gt;active_mode</code>; Gate menerima konteks <code>$pelatihan</code>
+    sehingga izin mengikuti penugasan aktif yang dipilih lewat dropdown <b>Mode</b>.
+</p>
+
+<h4>Header workspace</h4>
+<table>
+    <thead><tr><th style="width:24%">Elemen</th><th>Isi</th></tr></thead>
+    <tbody>
+        <tr><td>Breadcrumb &amp; mode</td><td>Kejuruan &rarr; pelatihan &rarr; kode. Badge Role memakai <code>role_label</code>; badge amber "Mode: {label} &mdash; {konteks}" hanya muncul saat <code>$activePenugasan</code> ada.</td></tr>
+        <tr><td>Badge &amp; identitas</td><td>Status pelatihan, nama kejuruan, kode, judul besar, rentang tanggal, nama Ketua Kejuruan (pembuat), nama PJ, Kepala UPT, Kepala KASI, dan daftar instruktur dari jadwal.</td></tr>
+        <tr><td>Kartu hak akses</td><td>Tiga indikator: Tunjuk PJ, Kurikulum &amp; Logistik, dan Penilaian Siswa. Masing-masing menampilkan ikon centang (Bisa) atau gembok (Kunci) hasil Gate.</td></tr>
+        <tr><td>Navigasi tab</td><td>Lima tombol dengan jumlah data: Ringkasan &amp; PJ, Kurikulum &amp; Silabus (n), Jadwal Pelajaran (n), Logistik &amp; Barang (n), Siswa &amp; Penilaian (n). <b>Tab TIM Pelatihan sudah dihapus.</b></td></tr>
+    </tbody>
+</table>
+
+<h4>Tab 1 &mdash; Ringkasan &amp; PJ</h4>
+<ul>
+    <li>Kartu "Identitas Pelatihan": tombol "Edit Identitas" jika <code>$canEditIdentitas</code>, lalu ID, nama, kejuruan, PJ, Kepala UPT, Kepala KASI, dan instruktur.</li>
+    <li>Kartu "Informasi Rinci Pelatihan": deskripsi, SKKNI rujukan (tautan ke detail), dan pembuat.</li>
+    <li>Kartu "Penanggung Jawab Pelatihan": menampilkan PJ saat ini. Jika <code>$canManagePJ</code>, form POST ke <code>pelatihans.assign-pj</code> untuk mengganti PJ; jika tidak, tampil pesan "hanya dapat dilakukan oleh Ketua Kejuruan".</li>
+    <li>Kartu "Penugasan Sub Role": tabel user, label sub role, status, dan "Ditunjuk Oleh". Jika <code>$canManagePenugasan</code>, ada form tambah penugasan (<code>user_id</code> + <code>sub_role</code>) dan tombol aktif/nonaktif per baris.</li>
+</ul>
+
+<h4>Tab 2 &mdash; Kurikulum &amp; Silabus</h4>
+<ul>
+    <li>Tabel materi: kode + nama, unit kompetensi rujukan (atau "Materi Umum / Softskill"), jam teori, jam praktek, total JP, dan pokok bahasan.</li>
+    <li>Jika <code>$canManageTimModule</code>: tombol tambah, edit (modal), dan hapus per baris.</li>
+</ul>
+
+<h4>Tab 3 &mdash; Jadwal Pelajaran</h4>
+<ul>
+    <li>Tabel jadwal: tanggal + jam (dipotong 5 karakter agar HH:MM), topik + nama materi, ruangan, instruktur, dan metode.</li>
+    <li>Jika <code>$canManageTimModule</code>: tombol tambah, edit, dan hapus.</li>
+</ul>
+
+<h4>Tab 4 &mdash; Logistik &amp; Barang</h4>
+<ul>
+    <li>Tabel barang: nama + spesifikasi, kategori berwarna, jumlah + satuan, status ketersediaan, dan keterangan.</li>
+    <li>Jika <code>$canManageTimModule</code>: tombol tambah, edit, dan hapus.</li>
+</ul>
+
+<h4>Tab 5 &mdash; Siswa &amp; Penilaian</h4>
+<ul>
+    <li>Setiap siswa ditampilkan sebagai kartu: nomor induk, nama, email/telepon/instansi, dan tombol aksi.</li>
+    <li>Tombol "Daftarkan Siswa" dan hapus siswa muncul hanya jika <code>$canManageTimModule</code> (Gate <code>kelola-siswa</code>). <b>Role <code>Instruktur</code> tidak otomatis melihat tombol ini.</b></li>
+    <li>Tombol "Beri Nilai Siswa" muncul jika <code>$canGrade</code> (Gate <code>grade-siswa</code>, diberikan kepada role <code>Instruktur</code>).</li>
+    <li>Di dalam kartu ada rekapitulasi nilai per materi: badge predikat, teori/praktek/sikap, nilai akhir, dan catatan.</li>
+</ul>
+
+<h4>Formulir dan modal aksi</h4>
+<table>
+    <thead><tr><th style="width:26%">Form / modal</th><th style="width:26%">Izin</th><th>Field / aksi</th></tr></thead>
+    <tbody>
+        <tr><td>Form tambah penugasan (inline, Tab 1)</td><td><code>$canManagePenugasan</code></td><td><code>user_id</code> dan <code>sub_role</code> dari <code>config('access.assignments')</code>; POST ke <code>penugasans.store</code>. Bukan modal dan bukan lagi anggota TIM.</td></tr>
+        <tr><td>Modal edit identitas</td><td><code>$canEditIdentitas</code></td><td>Kejuruan, nama, SKKNI, PJ, Kepala UPT, dan Kepala KASI; PUT ke <code>pelatihans.update</code>.</td></tr>
+        <tr><td>Tambah Materi Kurikulum</td><td><code>$canManageTimModule</code></td><td><code>kode_materi</code>, <code>nama_materi</code>, <code>unit_kompetensi_id</code>, <code>teori_jam</code>, <code>praktek_jam</code>, <code>pokok_bahasan</code>; POST ke <code>kurikulums.store</code>.</td></tr>
+        <tr><td>Edit Materi Kurikulum</td><td><code>$canManageTimModule</code></td><td>PUT ke <code>/kurikulums/{id}</code>, nilai awal dari <code>selectedKurikulum</code>.</td></tr>
+        <tr><td>Tambah / Edit Jadwal</td><td><code>$canManageTimModule</code></td><td><code>kurikulum_id</code>, <code>instruktur_id</code>, <code>tanggal</code>, <code>jam_mulai</code>, <code>jam_selesai</code>, <code>ruangan</code>, <code>topik</code>, <code>metode</code>.</td></tr>
+        <tr><td>Tambah / Edit Barang</td><td><code>$canManageTimModule</code></td><td><code>nama_barang</code>, <code>kategori</code>, <code>jumlah</code>, <code>satuan</code>, <code>spesifikasi</code>, <code>status</code>, <code>keterangan</code>.</td></tr>
+        <tr><td>Daftarkan Siswa</td><td><code>$canManageTimModule</code></td><td><code>nomor_induk</code> (default otomatis <code>SIS-tahun-acak</code>), <code>nama</code>, <code>email</code>, <code>telepon</code>, <code>instansi_asal</code>; POST ke <code>siswas.store</code>.</td></tr>
+        <tr><td>Beri Nilai Siswa</td><td><code>$canGrade</code></td><td>Pilih <code>kurikulum_id</code>, isi <code>nilai_teori</code> (30%), <code>nilai_praktek</code> (50%), <code>nilai_sikap</code> (20%), dan <code>catatan</code>. Form dinamis ke <code>/siswas/{id}/penilaians</code>.</td></tr>
+    </tbody>
+</table>
+<div class="note">
+    <b>Pola form dinamis:</b> modal edit memakai <code>:action="'{{ url('/kurikulums') }}/' + selectedKurikulum.id"</code>
+    dan <code>selectedKurikulum = {{ json_encode($kuri) }}</code>. Jadi satu modal dapat dipakai untuk
+    semua baris tanpa membuat form terpisah per data.
+</div>
+<div class="warn">
+    <b>Tidak ada lagi modal TIM.</b> Keanggotaan TIM/PJ/Ketua kini adalah baris penugasan yang dikelola
+    di Tab 1 dan dipilih sebagai Mode di navbar. Modal edit identitas otomatis terbuka bila validasi
+    gagal (state <code>editIdentitasModal</code> dihitung dari <code>$errors-&gt;hasAny(...)</code>).
+</div>
+
+<h2>3.8 Halaman Manajemen User &mdash; users/index.blade.php</h2>
+<p class="file">resources/views/users/index.blade.php</p>
+<p>
+    Halaman khusus Super Admin untuk mengelola akun. Memakai Alpine dengan
+    <code>addModal</code>, <code>editModal</code>, <code>selectedUser</code>, dan
+    <code>newNamaLengkap</code>. Username tidak diketik manual: nilainya mengikuti Nama Lengkap secara
+    persis.
+</p>
+<table>
+    <thead><tr><th style="width:24%">Bagian</th><th>Isi dan aksi</th></tr></thead>
+    <tbody>
+        <tr><td>Header</td><td>Badge "Khusus Super Admin", judul "Manajemen Pengguna &amp; Penugasan Role", dan tombol "Tambah User Baru". Penjelasan singkat: tabel hanya menampilkan akun aktif; gunakan filter Nonaktif untuk mengaktifkan kembali.</td></tr>
+        <tr><td>Filter</td><td>Pencarian nama/username, pilihan Role Utama, dan pilihan status (default <code>Aktif</code>). Tidak ada filter email, NIP, atau sub-role. Paginasi 15 dengan <code>withQueryString()</code>.</td></tr>
+        <tr><td>Tabel user</td><td>Nama + username + password <code>••••••••</code>, Role Utama (badge), kejuruan, status aktif (hijau/merah), aksi edit dan aktif/nonaktif. <b>Tidak ada kolom email, NIP, sub-role, dan tombol hapus.</b></td></tr>
+        <tr><td>Modal tambah</td><td><code>nama_lengkap</code>, <code>password</code>, <code>role</code>, <code>kejuruan_id</code>, dan <code>is_active</code>. Label Username bersifat tampilan (<code>x-text="newNamaLengkap"</code>) dan tidak dikirim sebagai input terpisah.</td></tr>
+        <tr><td>Modal edit</td><td>PUT ke <code>/users/{id}</code>. Nama, kata sandi (boleh kosong), role, kejuruan, dan status bisa diubah. Sub Role hanya labels (<code>sub_role_label</code>) dan read-only.</td></tr>
+        <tr><td>Status</td><td>PUT ke <code>users.toggle-status</code>. Akun yang sedang login tidak menampilkan tombol ini, sehingga tidak bisa menonaktifkan dirinya sendiri. Tidak ada route <code>users.destroy</code>.</td></tr>
+    </tbody>
+</table>
+<div class="warn">
+    <b>Tidak ada input email, NIP, atau sub-role wajib di form.</b> Kredensial login hanya
+    <code>username</code> dan <code>password</code>. Pilihan Role Utama pada formulir masih mencakup
+    label lama (Ketua Kejuruan/Penanggung Jawab) untuk kompatibilitas, tetapi wewenang operasional
+    berasal dari <code>config/access.php</code> dan penugasan aktif, bukan dari kolom
+    <code>users.sub_role</code> yang sudah dihapus.
+</div>
+
+<h2>3.9 Halaman Error 419 &mdash; errors/419.blade.php</h2>
+<p class="file">resources/views/errors/419.blade.php</p>
+<p>
+    Halaman mandiri (tanpa layout) yang tampil ketika sesi atau token CSRF kedaluwarsa. Latar gradasi
+    gelap, kartu putih, ikon jam berputar, judul "Sesi Halaman Berakhir", penjelasan singkat, dan
+    tombol kembali ke login.
+</p>
+<pre><code>&lt;a href="{{ route('login') }}"&gt;Login Kembali&lt;/a&gt;</code></pre>
+<p>
+    Halaman ini dipanggil dari penanganan exception di <code>bootstrap/app.php</code>. Untuk request
+    AJAX, penanganan yang sama mengembalikan JSON, bukan halaman HTML.
+</p>
+
+<h2>3.10 Berkas CSS/JS dan Pustaka CDN</h2>
+<table>
+    <thead><tr><th style="width:30%">Berkas / pustaka</th><th>Fungsi</th></tr></thead>
+    <tbody>
+        <tr><td><code>resources/css/app.css</code></td><td>Hanya berisi <code>@import 'tailwindcss'</code>, dua <code>@source</code> untuk paginasi dan hasil kompilasi Blade, serta tema font <code>Instrument Sans</code>. Belum dipakai halaman karena Tailwind dimuat via CDN.</td></tr>
+        <tr><td><code>resources/js/app.js</code></td><td>Masih kosong (hanya komentar). Titik masuk jika nanti ingin menambah JavaScript hasil build.</td></tr>
+        <tr><td>Tailwind CSS CDN</td><td>Dimuat di <code>&lt;head&gt;</code> layout. Memberi seluruh class utility yang dipakai tampilan.</td></tr>
+        <tr><td>Alpine.js CDN</td><td>Dimuat dengan <code>defer</code>. Menangani tab, modal, dropdown, dan state form.</td></tr>
+        <tr><td>Font Awesome 6 CDN</td><td>Ikon <code>fa-solid</code>, <code>fa-regular</code>, dan <code>fa-brands</code>.</td></tr>
+        <tr><td>Chart.js CDN</td><td>Hanya dipakai di <code>dashboard/index.blade.php</code> untuk diagram donat komposisi user.</td></tr>
+        <tr><td><code>public/</code></td><td><code>index.php</code> (pintu masuk), <code>.htaccess</code>, <code>favicon.ico</code>, <code>robots.txt</code>, serta penanda server Herd. Tidak ada berkas CSS/JS hasil build.</td></tr>
+    </tbody>
+</table>
+<div class="note">
+    <b>Konsekuensi tanpa build:</b> tidak perlu Node.js untuk menjalankan aplikasi. Namun setiap
+    halaman memerlukan internet untuk memuat Tailwind, Alpine, Font Awesome, dan Chart.js. Untuk
+    produksi, sebaiknya aset diunduh dan digabungkan agar cepat serta tahan gangguan jaringan.
+</div>
+
+<h2>3.11 Kamus Directive Blade &amp; Alpine.js</h2>
+<h3>Blade yang sering muncul di proyek ini</h3>
+<table>
+    <thead><tr><th style="width:26%">Directive</th><th>Arti</th></tr></thead>
+    <tbody>
+        <tr><td><code>@extends('layouts.app')</code></td><td>Memakai layout induk; isi halaman disisipkan ke <code>@yield('content')</code>.</td></tr>
+        <tr><td><code>@section('title', '...')</code></td><td>Mengisi judul halaman pada layout.</td></tr>
+        <tr><td><code>@section('content') ... @endsection</code></td><td>Blok isi utama halaman.</td></tr>
+        <tr><td><code>@if / @elseif / @else / @endif</code></td><td>Percabangan tampilan, mis. tombol hanya untuk role tertentu.</td></tr>
+        <tr><td><code>@forelse ... @empty ... @endforelse</code></td><td>Perulangan dengan blok alternatif jika data kosong.</td></tr>
+        <tr><td><code>@foreach ... @endforeach</code></td><td>Perulangan biasa.</td></tr>
+        <tr><td><code>@csrf</code></td><td>Menyisipkan token CSRF tersembunyi; wajib pada form POST/PUT/DELETE.</td></tr>
+        <tr><td><code>@method('PUT')</code></td><td>Method spoofing karena HTML form hanya mendukung GET/POST.</td></tr>
+        <tr><td><code>{{ $nilai }}</code></td><td>Mencetak data dengan escaping HTML (aman dari XSS).</td></tr>
+        <tr><td><code>{!! $html !!}</code></td><td>Mencetak HTML mentah; hindari untuk data dari pengguna.</td></tr>
+        <tr><td><code>{{-- komentar --}}</code></td><td>Komentar Blade yang tidak ikut terkirim ke browser.</td></tr>
+        <tr><td><code>@php ... @endphp</code></td><td>Menulis PHP langsung; dipakai di awal <code>pelatihans/show</code> untuk menghitung izin.</td></tr>
+        <tr><td><code>@json($data)</code></td><td>Mengubah array/objek PHP menjadi JSON yang aman untuk JavaScript.</td></tr>
+        <tr><td><code>{{ $items->links() }}</code></td><td>Menampilkan navigasi paginasi Laravel.</td></tr>
+    </tbody>
+</table>
+
+<h3>Alpine.js yang dipakai</h3>
+<table>
+    <thead><tr><th style="width:30%">Atribut</th><th>Fungsi di proyek</th></tr></thead>
+    <tbody>
+        <tr><td><code>x-data="{ ... }"</code></td><td>Mendefinisikan state komponen: status modal, tab aktif, dan data terpilih.</td></tr>
+        <tr><td><code>x-show="kondisi"</code></td><td>Menampilkan/menyembunyikan elemen tanpa menghapusnya dari DOM (dipakai untuk semua tab dan modal).</td></tr>
+        <tr><td><code>x-cloak</code></td><td>Mencegah elemen berkedip sebelum Alpine selesai dimuat; didukung CSS <code>[x-cloak] { display: none }</code>.</td></tr>
+        <tr><td><code>@click="..."</code></td><td>Menjalankan aksi saat diklik, mis. <code>tab = 'tim'</code> atau <code>addModal = true</code>.</td></tr>
+        <tr><td><code>@click.away="..."</code></td><td>Menutup modal saat area di luar kartu modal diklik.</td></tr>
+        <tr><td><code>x-model="..."</code></td><td>Mengikat nilai input ke state (two-way binding).</td></tr>
+        <tr><td><code>:class="kondisi ? '...' : '...'"</code></td><td>Mengganti class secara dinamis, mis. tab aktif berwarna biru.</td></tr>
+        <tr><td><code>:value="..."</code>, <code>:action="..."</code></td><td>Mengisi nilai input/atribut form dari state, dipakai modal edit.</td></tr>
+        <tr><td><code>x-text="..."</code></td><td>Menulis teks dari state, mis. nama siswa pada modal nilai.</td></tr>
+        <tr><td><code>x-if="..."</code> / <code>&lt;template x-if&gt;</code></td><td>Merender elemen hanya jika kondisi benar (dipakai untuk form nilai).</td></tr>
+        <tr><td><code>x-transition</code></td><td>Animasi masuk/keluar pada dropdown profil.</td></tr>
+    </tbody>
+</table>
+<div class="ok">
+    <b>Cara membaca cepat:</b> jika ingin tahu mengapa sebuah tombol muncul, cari variabel
+    <code>$can...</code> di bagian atas <code>pelatihans/show.blade.php</code>. Jika ingin tahu mengapa
+    sebuah panel terlihat, cari <code>x-show</code> dan nilai state di <code>x-data</code>.
+</div>
